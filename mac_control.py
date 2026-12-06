@@ -238,6 +238,15 @@ def find_this_mac(cfg, wait=20):
         time.sleep(1)
 
 
+def open_spotify_quietly():
+    """맥의 Spotify가 꺼져 있을 때만 켠다. 창을 앞으로 내지 않고(-g) 숨긴 채로(-j) 연다.
+
+    이미 켜져 있는 Spotify에 open을 보내면 -g를 줘도 창이 앞으로 나오므로, 그때는 건드리지 않는다.
+    """
+    if subprocess.run(["pgrep", "-x", "Spotify"], capture_output=True).returncode != 0:
+        subprocess.run(["open", "-g", "-j", "-a", "Spotify"], check=False)
+
+
 def was_playing():
     """기기를 옮기기 전의 재생 상태. 옮긴 뒤에도 그대로 유지하는 데 쓴다."""
     status, data = api("GET", "/me/player")
@@ -247,7 +256,7 @@ def was_playing():
 def transfer():
     """다른 기기의 재생을 이 맥으로 가져온다. 재생 중이면 재생, 멈춰 있으면 멈춘 채로 옮긴다."""
     cfg = load_config()
-    subprocess.run(["open", "-g", "-a", "Spotify"], check=False)
+    open_spotify_quietly()
     device = find_this_mac(cfg)
 
     playing = was_playing()
@@ -272,7 +281,7 @@ def play():
     """재생. 재생 세션이 없으면 이 맥의 Spotify에서 마지막 곡을 이어서 튼다."""
     status, data = api("PUT", "/me/player/play")
     if status == 404:
-        subprocess.run(["open", "-g", "-a", "Spotify"], check=False)
+        open_spotify_quietly()
         device = find_this_mac(load_config())
         status, data = api("PUT", "/me/player/play?device_id=" + urllib.parse.quote(device["id"]))
     if status not in (200, 202, 204):
@@ -651,7 +660,162 @@ def full_state():
     return state
 
 
+# ---------- 디스플레이 (모니터 입력 포트·전원) ----------
+# 모니터와는 DDC/CI로 이야기한다. Apple silicon에서 DDC를 직접 다루는 대신, 실행 중인
+# BetterDisplay 앱의 명령줄 인터페이스에 맡긴다.
+
+BETTERDISPLAY = "/Applications/BetterDisplay.app/Contents/MacOS/BetterDisplay"
+VCP_POWER = "0xD6"          # 1 켜짐, 4 대기, 5 꺼짐
+POWER_ON, POWER_OFF = 1, 5
+# 입력 포트 번호(VCP 0x60)의 표준 이름. 모니터마다 다르게 쓰는 번호는 설정 파일의
+# display_inputs로 고친다: {"모니터 이름": {"16": "USB-C", "1": null}}  (null이면 숨김)
+INPUT_NAMES = {
+    0x01: "VGA 1", 0x02: "VGA 2", 0x03: "DVI 1", 0x04: "DVI 2",
+    0x0F: "DisplayPort 1", 0x10: "DisplayPort 2", 0x11: "HDMI 1", 0x12: "HDMI 2", 0x13: "HDMI 3",
+}
+# 화면이 꺼져 있으면 모니터가 아무것도 알려 주지 않는다. 그때 보여 줄 수 있게, 읽힌 값을 파일에도 남긴다.
+DISPLAY_MEMORY = CONFIG_DIR / "displays.json"
+_last_input = {}            # 모니터 UUID → 마지막으로 읽힌 입력 번호
+_display_inputs = {}        # 모니터 UUID → 지원한다고 알려 온 입력 번호들 (느린 조회라 한 번만 한다)
+_display_memory_loaded = False
+
+
+def _load_display_memory():
+    global _display_memory_loaded
+    if _display_memory_loaded:
+        return
+    _display_memory_loaded = True
+    try:
+        saved = json.loads(DISPLAY_MEMORY.read_text())
+        _last_input.update({k: int(v) for k, v in saved.get("last_input", {}).items()})
+        _display_inputs.update({k: [int(v) for v in values] for k, values in saved.get("inputs", {}).items()})
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
+
+
+def _remember_input(uuid, value):
+    if _last_input.get(uuid) != value:
+        _last_input[uuid] = value
+        _save_display_memory()
+
+
+def _save_display_memory():
+    try:
+        DISPLAY_MEMORY.write_text(json.dumps({"last_input": _last_input, "inputs": _display_inputs}))
+    except OSError:
+        pass
+
+
+def _betterdisplay(*args):
+    """BetterDisplay 명령을 실행해 출력을 돌려준다. 실패하면 None."""
+    if not os.path.exists(BETTERDISPLAY):
+        raise HandoffError("디스플레이 조작에는 BetterDisplay 앱이 필요합니다.")
+    try:
+        res = subprocess.run([BETTERDISPLAY, *args], capture_output=True, text=True, timeout=8)
+    except subprocess.TimeoutExpired:
+        return None
+    return res.stdout.strip() if res.returncode == 0 else None
+
+
+def _ddc_get(uuid, vcp):
+    out = _betterdisplay("get", f"-UUID={uuid}", "-ddc", f"-vcp={vcp}")
+    return int(out) if out and out.isdigit() else None
+
+
+def _supported_inputs(uuid):
+    if uuid not in _display_inputs:
+        caps = _betterdisplay("get", f"-UUID={uuid}", "-ddcCapabilitiesString") or ""
+        found = re.search(r"\b60\(([0-9A-Fa-f ]+)\)", caps)
+        if not found:
+            return []       # 못 읽었으면 기억하지 않고 다음에 다시 물어본다
+        _display_inputs[uuid] = sorted({int(v, 16) for v in found.group(1).split()})
+        _save_display_memory()
+    return _display_inputs[uuid]
+
+
+def _describe_display(info, overrides):
+    uuid, name = info["UUID"], info.get("name") or "디스플레이"
+    names = dict(INPUT_NAMES)
+    for value, label in (overrides.get(name) or {}).items():
+        names[int(value)] = label
+    current = _ddc_get(uuid, "inputSelect")
+    power = _ddc_get(uuid, VCP_POWER)
+    # 화면이 꺼져 있으면 모니터가 대답하지 않을 수 있다. 그때는 마지막으로 읽힌 포트를 보여 준다.
+    stale = current is None and uuid in _last_input
+    if stale:
+        current = _last_input[uuid]
+    elif current is not None:
+        _remember_input(uuid, current)
+    values = [v for v in _supported_inputs(uuid) if names.get(v)]
+    if current is not None and current not in values:
+        values.append(current)
+    return {
+        "id": uuid,
+        "name": name,
+        "main": _betterdisplay("get", f"-UUID={uuid}", "-main") == "on",
+        "ddc": current is not None or bool(values),
+        "input": current,
+        "stale": stale,
+        "inputs": [{"value": v, "name": names.get(v) or f"입력 {v}", "current": v == current} for v in values],
+        "power": None if power is None else power == POWER_ON,
+    }
+
+
+def displays_state():
+    raw = _betterdisplay("get", "-identifiers")
+    if raw is None:
+        raise HandoffError("BetterDisplay가 응답하지 않습니다. 맥에서 앱이 실행 중인지 확인하세요.")
+    found = [d for d in json.loads(f"[{raw}]") if d.get("deviceType") == "Display" and d.get("UUID")]
+    overrides = load_config().get("display_inputs") or {}
+    _load_display_memory()
+    results = [None] * len(found)
+
+    def work(i):
+        results[i] = _describe_display(found[i], overrides)
+
+    threads = [threading.Thread(target=work, args=(i,)) for i in range(len(found))]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    # 메인 모니터를 맨 위에, 나머지는 이름순으로.
+    return {
+        "displays": sorted((r for r in results if r), key=lambda d: (not d["main"], d["name"])),
+        "screen_on": display_on(),   # 맥이 화면을 꺼 둔 동안에는 모니터가 응답하지 않는다
+    }
+
+
+def _display_id(body):
+    uuid = str(body.get("id") or "")
+    if not re.fullmatch(r"[0-9A-Fa-f-]{36}", uuid):
+        raise HandoffError("디스플레이를 지정하지 않았습니다.")
+    return uuid
+
+
+def display_set_input(body):
+    uuid = _display_id(body)
+    try:
+        value = int(body.get("input"))
+    except (TypeError, ValueError):
+        raise HandoffError("입력 포트를 지정하지 않았습니다.")
+    _load_display_memory()
+    if value not in _supported_inputs(uuid):
+        raise HandoffError("이 모니터가 지원하지 않는 입력입니다.")
+    if _betterdisplay("set", f"-UUID={uuid}", "-ddc", "-vcp=inputSelect", f"-value={value}") is None:
+        raise HandoffError("입력을 전환하지 못했습니다.")
+    _remember_input(uuid, value)   # 화면이 꺼져 있어 다시 읽지 못해도 바꾼 포트가 표시되게 한다
+
+
+def display_set_power(body):
+    uuid = _display_id(body)
+    value = POWER_ON if body.get("on") else POWER_OFF
+    if _betterdisplay("set", f"-UUID={uuid}", "-ddc", f"-vcp={VCP_POWER}", f"-value={value}") is None:
+        raise HandoffError("모니터 전원을 바꾸지 못했습니다.")
+
+
 ACTIONS = {
+    "/api/displays/input": display_set_input,
+    "/api/displays/power": display_set_power,
     "/api/system/volume": set_system_volume,
     "/api/system/mute": set_system_mute,
     "/api/display/sleep": lambda body: subprocess.run(["pmset", "displaysleepnow"], check=False),
@@ -838,6 +1002,8 @@ def serve():
                 self._reply(200, body, ctype)
             elif path == "/api/state":
                 self._run(full_state)
+            elif path == "/api/displays":
+                self._run(displays_state)
             elif path == "/api/youtube/last":
                 self._run(lambda: {"last": youtube_last(fresh="fresh" in self.path.partition("?")[2])})
             elif path == "/api/media/art":

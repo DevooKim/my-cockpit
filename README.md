@@ -6,6 +6,7 @@
 - **Spotify 조작**: 재생/일시 정지, 이전/다음, 앱 볼륨, 재생 위치 표시.
 - **맥 조작**: 시스템 볼륨, 음소거, 화면 켜기/끄기.
 - **재생 중인 미디어**: 맥에서 소리를 내고 있는 앱을 모두 보여 주고 조작합니다.
+- **디스플레이**: 모니터마다 지금 연결된 입력 포트를 보여 주고, 포트를 전환하거나 전원을 끕니다 (별도 탭).
 - **YouTube 이어 보기**: 마지막으로 보던 영상을 아이폰이나 맥에서 보던 위치부터 엽니다.
 
 ## 필요한 것
@@ -15,6 +16,7 @@
 - Spotify Premium과 [Spotify 개발자 앱](https://developer.spotify.com/dashboard)의 client id
   - Redirect URI: `http://127.0.0.1:8888/callback`
   - client secret은 쓰지 않습니다 (PKCE).
+- 디스플레이 탭은 실행 중인 [BetterDisplay](https://github.com/waydabber/BetterDisplay) 앱을 통해 모니터와 DDC/CI로 통신합니다. 없으면 이 탭만 동작하지 않습니다.
 - YouTube 기능은 [Aside](https://aside.com) 브라우저의 CLI(`aside`)로 로그인된 YouTube 시청 기록을 읽습니다. 없으면 이 기능만 빠집니다.
 
 ## 설치
@@ -36,6 +38,14 @@
 ```
 
 설정과 토큰은 `~/.config/mac-control/` 에, 로그는 `~/Library/Logs/mac-control.log` 에 저장됩니다.
+
+### 모니터 입력 이름 고치기
+
+입력 포트 이름은 표준 번호표를 따릅니다. 모니터가 번호를 다르게 쓰거나 실제로 없는 포트를 알려 오면 `~/.config/mac-control/config.json`의 `display_inputs`로 고칩니다. 값이 `null`이면 그 포트를 숨깁니다.
+
+```json
+{ "display_inputs": { "모니터 이름": { "16": "USB-C", "1": null } } }
+```
 
 ## 접근 제어
 

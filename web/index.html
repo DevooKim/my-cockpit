@@ -29,7 +29,7 @@
     font: 15px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", sans-serif;
     color: var(--ink);
     -webkit-user-select: none; user-select: none;
-    padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 28px);
+    padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 92px);
   }
   /* Home 앱 배경처럼 번진 색 덩어리. 스크롤해도 고정된다.
      홈 화면 앱에서는 iOS가 화면 맨 아래 띠를 페이지 바깥으로 두어 html 배경색만 보인다.
@@ -132,7 +132,7 @@
   .round.main svg { width: 26px; height: 26px; }
 
   #toast {
-    position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 22px);
+    position: fixed; z-index: 6; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 78px);
     transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
     max-width: calc(100% - 40px); padding: 11px 16px; border-radius: 16px;
     background: rgba(20, 20, 24, .88); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
@@ -140,6 +140,29 @@
     transition: opacity .25s, transform .25s;
   }
   #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  /* 아래 탭 막대 */
+  #tabs {
+    position: fixed; z-index: 5; left: 0; right: 0; bottom: 0;
+    display: flex; justify-content: center; gap: 8px;
+    /* 높이를 고정한다. env(safe-area-inset-bottom)은 iOS에서 페이지를 불러오거나 화면이 바뀌는 동안
+       값이 달라져 막대가 출렁이므로 쓰지 않고, 홈 화면 앱일 때만 홈 막대만큼의 여백을 고정값으로 둔다. */
+    padding: 6px 16px 6px;
+    background: rgba(20, 26, 46, .82); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6);
+    border-top: 1px solid rgba(255, 255, 255, .08);
+  }
+  #tabs a {
+    flex: 1; max-width: 200px; padding: 2px 0; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    font-size: 11px; font-weight: 600; color: var(--ink-2);
+  }
+  #tabs a[aria-current="page"] { color: var(--ink); }
+  #tabs svg { width: 22px; height: 22px; }
+  @media (display-mode: standalone) { #tabs { padding-bottom: 20px; } }
+  section[hidden] { display: none; }
+  .tile.confirm { background: rgba(255, 69, 58, .85); }
+  .tile.confirm .status { color: rgba(255, 255, 255, .85); }
+  .caption { grid-column: 1 / -1; margin: 8px 4px -2px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+  .note { margin: 14px 4px; font-size: 14px; color: var(--ink-2); }
   #update {
     position: fixed; z-index: 10; left: 50%; top: calc(env(safe-area-inset-top) + 10px); transform: translateX(-50%);
     border: 0; padding: 11px 18px; border-radius: 999px; white-space: nowrap; cursor: pointer;
@@ -189,11 +212,16 @@
     <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" d="M3 6.200v11.600a1 1 0 0 0 1.550.83L12 13.700v4.100a1 1 0 0 0 1.550.83l8-5.800a1 1 0 0 0 0-1.660l-8-5.800A1 1 0 0 0 12 6.200v4.100L4.550 5.370A1 1 0 0 0 3 6.200Z"/></symbol>
     <symbol id="i-prev" viewBox="0 0 24 24"><path fill="currentColor" d="M21 6.200v11.600a1 1 0 0 1-1.550.83L12 13.700v4.100a1 1 0 0 1-1.550.83l-8-5.800a1 1 0 0 1 0-1.660l8-5.800A1 1 0 0 1 12 6.200v4.100l7.450-4.930A1 1 0 0 1 21 6.200Z"/></symbol>
     <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="3.500" fill="none" stroke="currentColor" stroke-width="1.800"/><path fill="currentColor" d="M10 9.300v5.400a.600.600 0 0 0 .900.520l4.600-2.700a.600.600 0 0 0 0-1.040l-4.600-2.700a.600.600 0 0 0-.900.520Z"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path fill="currentColor" d="M11.300 3.300a1 1 0 0 1 1.400 0l7.600 7a1 1 0 0 1 .300.740V19a2 2 0 0 1-2 2h-3.100a.500.500 0 0 1-.500-.500V16a1.500 1.500 0 0 0-1.500-1.500h-3A1.500 1.500 0 0 0 9 16v4.500a.500.500 0 0 1-.500.500H5.400a2 2 0 0 1-2-2v-7.960a1 1 0 0 1 .300-.740Z"/></symbol>
+    <symbol id="i-display" viewBox="0 0 24 24"><rect x="2.500" y="4" width="19" height="12.500" rx="2.200" fill="none" stroke="currentColor" stroke-width="1.800"/><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" d="M8.500 20.500h7M12 16.500v4"/></symbol>
+    <symbol id="i-port" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round" d="M3.500 8.500h17v4.200a1 1 0 0 1-.400.800l-2.300 1.700a1 1 0 0 1-.600.200H6.800a1 1 0 0 1-.600-.200l-2.300-1.700a1 1 0 0 1-.400-.800Z"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 3.500v8M7 6.300a8 8 0 1 0 10 0"/></symbol>
     <symbol id="i-moon" viewBox="0 0 24 24"><path fill="currentColor" d="M20.300 14.600A8.600 8.600 0 0 1 9.400 3.700a.700.700 0 0 0-.900-.860A9.600 9.600 0 1 0 21.160 15.500a.700.700 0 0 0-.860-.900Z"/></symbol>
   </defs>
 </svg>
 
 <main>
+<section id="page-home">
   <h1>Mac mini</h1>
   <div class="chips">
     <div class="chip"><svg><use id="chip-sound-icon" href="#i-speaker"/></svg><div><span id="chip-sound">–</span><small>사운드</small></div></div>
@@ -281,7 +309,18 @@
       </div>
     </div>
   </div>
+</section>
+
+<section id="page-displays" hidden>
+  <h1>디스플레이</h1>
+  <p class="note" id="display-note">불러오는 중…</p>
+  <div id="display-list"></div>
+</section>
 </main>
+<nav id="tabs">
+  <a href="#home" data-tab="home" aria-current="page"><svg><use href="#i-home"/></svg>제어</a>
+  <a href="#displays" data-tab="displays"><svg><use href="#i-display"/></svg>디스플레이</a>
+</nav>
 <div id="toast" role="status"></div>
 <button id="update" hidden>새 버전이 있습니다 <b>새로고침</b></button>
 
@@ -597,6 +636,148 @@ $("chip-handoff").onclick = async () => {
   chip.classList.add("busy");
   try { await $("handoff").onclick(); } finally { chip.classList.remove("busy"); }
 };
+
+// ---------- 탭 ----------
+const TABS = ["home", "displays"];
+let tab = "home";
+function showTab(name) {
+  tab = TABS.includes(name) ? name : "home";
+  for (const t of TABS) $("page-" + t).hidden = t !== tab;
+  for (const a of document.querySelectorAll("#tabs a")) {
+    if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+  }
+  if (tab === "displays") refreshDisplays();
+}
+for (const a of document.querySelectorAll("#tabs a")) {
+  a.onclick = event => {
+    event.preventDefault();
+    history.replaceState(null, "", "#" + a.dataset.tab);   // 뒤로 가기 기록을 쌓지 않는다
+    showTab(a.dataset.tab);
+    scrollTo(0, 0);
+  };
+}
+
+// ---------- 디스플레이 ----------
+// 모니터마다 지금 연결된 포트, 전환할 수 있는 포트, 전원 타일을 그린다.
+function makeTile(tag, icon, name, status, extra = "") {
+  const el = document.createElement(tag);
+  el.className = "tile " + extra;
+  el.innerHTML = `<span class="icon"><svg><use href="#${icon}"/></svg></span><span class="label"><span class="name"></span><span class="status"></span></span>`;
+  el.querySelector(".name").textContent = name;
+  el.querySelector(".status").textContent = status;
+  return el;
+}
+
+async function displayAction(el, path, body, done) {
+  el.classList.add("busy");
+  try { await call(path, body); toast(done); }
+  catch (e) { toast(e.message); }
+  finally { el.classList.remove("busy"); setTimeout(refreshDisplays, 2500); }   // 모니터가 바뀔 시간을 준다
+}
+
+let displaysShown = null;
+function renderDisplays(list, screenOn) {
+  const asleep = screenOn === false;   // 맥이 화면을 꺼 둔 상태: 모니터가 상태를 알려 주지 않는다 (명령은 받는다)
+  const snapshot = JSON.stringify([list, asleep]);
+  if (snapshot === displaysShown) return;   // 바뀐 게 없으면 그대로 둔다
+  displaysShown = snapshot;
+  const root = $("display-list");
+  root.replaceChildren();
+  $("display-note").hidden = list.length > 0;
+  $("display-note").textContent = "연결된 디스플레이가 없습니다.";
+  if (asleep && list.length) {
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    const wake = makeTile("button", "i-moon", "화면이 꺼져 있습니다", "눌러서 켜기 · 꺼진 동안에는 상태를 읽지 못합니다", "wide");
+    wake.onclick = () => displayAction(wake, "/api/display/wake", {}, "화면을 켰습니다.");
+    grid.append(wake);
+    root.append(grid);
+  }
+  for (const d of list) {
+    // 제목을 누르면 그 모니터의 타일이 접힌다. 접은 상태는 이 기기에 기억해 둔다.
+    const title = document.createElement("h2"), toggle = document.createElement("button");
+    toggle.textContent = d.name;
+    if (d.main) {
+      const badge = document.createElement("span");
+      badge.className = "count";
+      badge.textContent = "메인";
+      toggle.append(" ", badge);
+    }
+    title.append(toggle);
+    const grid = document.createElement("div");
+    grid.className = "grid";
+    const key = "collapsed:display:" + d.id;
+    const setCollapsed = collapsed => {
+      toggle.setAttribute("aria-expanded", !collapsed);
+      grid.hidden = collapsed;
+      localStorage.setItem(key, collapsed ? "1" : "");
+    };
+    toggle.onclick = () => setCollapsed(!grid.hidden);
+    setCollapsed(localStorage.getItem(key) === "1");
+    root.append(title, grid);
+    if (!d.ddc) {
+      grid.append(makeTile("div", "i-display", "응답 없음", "화면이 꺼져 있거나 입력·전원 제어를 지원하지 않습니다", "wide"));
+      continue;
+    }
+    const current = d.inputs.find(i => i.current);
+    grid.append(makeTile("div", "i-display", current ? current.name : "알 수 없음", asleep ? "마지막으로 확인한 포트 · 화면 꺼짐" : d.stale ? "마지막으로 확인한 포트 · 지금은 응답 없음" : "지금 연결된 포트", "wide"));
+    if (d.inputs.length) {
+      const caption = document.createElement("div");
+      caption.className = "caption";
+      caption.textContent = "포트 전환";
+      grid.append(caption);
+    }
+    for (const input of d.inputs) {
+      const el = makeTile("button", "i-port", input.name, input.current ? (asleep ? "마지막 포트" : "사용 중") : "눌러서 전환", input.current ? "on" : "");
+      el.onclick = () => {
+        if (input.current) return;
+        displayAction(el, "/api/displays/input", { id: d.id, input: input.value }, `${input.name}(으)로 전환했습니다.`);
+      };
+      grid.append(el);
+    }
+    const off = d.power === false;
+    const power = makeTile("button", "i-power", off ? "전원 켜기" : "전원 끄기",
+      d.power == null ? "모니터 전원" : off ? "모니터 전원 · 꺼짐" : "모니터 전원 · 켜짐", "wide");
+    // 끄기는 두 번 눌러야 실행된다. 첫 번째에 타일이 확인 문구로 바뀌고, 몇 초 안에 다시 누르면 끈다.
+    let armed = null;
+    const label = power.querySelector(".name"), status = power.querySelector(".status"), idle = [label.textContent, status.textContent];
+    const disarm = () => {
+      clearTimeout(armed); armed = null;
+      power.classList.remove("confirm");
+      [label.textContent, status.textContent] = idle;
+    };
+    power.onclick = () => {
+      if (off) return displayAction(power, "/api/displays/power", { id: d.id, on: true }, "모니터를 켰습니다.");
+      if (!armed) {
+        power.classList.add("confirm");
+        label.textContent = "한 번 더 누르면 꺼집니다";
+        status.textContent = "모니터 버튼으로 다시 켜야 할 수 있습니다";
+        armed = setTimeout(disarm, 4000);
+        return;
+      }
+      disarm();
+      displayAction(power, "/api/displays/power", { id: d.id, on: false }, "모니터를 껐습니다.");
+    };
+    grid.append(power);
+  }
+}
+
+let displaysBusy = false;
+async function refreshDisplays() {
+  if (displaysBusy || document.hidden || tab !== "displays") return;
+  displaysBusy = true;
+  try { const r = await call("/api/displays"); renderDisplays(r.displays, r.screen_on); }
+  catch (e) {
+    displaysShown = null;
+    $("display-list").replaceChildren();
+    $("display-note").hidden = false;
+    $("display-note").textContent = e.message;
+  }
+  displaysBusy = false;
+}
+setInterval(refreshDisplays, 5000);
+document.addEventListener("visibilitychange", refreshDisplays);
+showTab(location.hash.slice(1));
 
 refresh();
 setInterval(refresh, 3000);
