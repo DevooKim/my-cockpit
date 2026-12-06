@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="a" cx="12%" cy="8%" r="90%"><stop offset="0" stop-color="#4a6fd6"/><stop offset="1" stop-color="#4a6fd6" stop-opacity="0"/></radialGradient>
+    <radialGradient id="b" cx="95%" cy="22%" r="80%"><stop offset="0" stop-color="#8a4fc9"/><stop offset="1" stop-color="#8a4fc9" stop-opacity="0"/></radialGradient>
+    <radialGradient id="c" cx="70%" cy="100%" r="85%"><stop offset="0" stop-color="#d9703a"/><stop offset="1" stop-color="#d9703a" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="#141a2e"/>
+  <rect width="512" height="512" fill="url(#a)"/>
+  <rect width="512" height="512" fill="url(#b)"/>
+  <rect width="512" height="512" fill="url(#c)"/>
+  <g transform="translate(112 112) scale(12)">
+    <path fill="#fff" d="M3 9.500v5a1 1 0 0 0 1 1h3l4.300 3.600a1 1 0 0 0 1.700-.800V5.700a1 1 0 0 0-1.700-.800L7 8.500H4a1 1 0 0 0-1 1Z"/>
+    <path fill="none" stroke="#fff" stroke-width="1.800" stroke-linecap="round" d="M16 9a4.200 4.200 0 0 1 0 6M18.600 6.400a8 8 0 0 1 0 11.200"/>
+  </g>
+</svg>

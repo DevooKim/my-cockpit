@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mac mini">
+<meta name="theme-color" content="#1b2440">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-512.png">
+<title>Mac mini</title>
+<style>
+  :root {
+    --tile: rgba(28, 30, 38, .52);
+    --tile-on: rgba(255, 255, 255, .94);
+    --ink: #fff;
+    --ink-2: rgba(255, 255, 255, .62);
+    --ink-on: #111114;
+    --ink-on-2: rgba(17, 17, 20, .58);
+    --accent: #ff9f0a;
+    --radius: 22px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { height: 100%; background: #141a2e; }
+  body {
+    margin: 0; min-height: 100%;
+    font: 15px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", sans-serif;
+    color: var(--ink);
+    -webkit-user-select: none; user-select: none;
+    padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 28px);
+  }
+  /* Home 앱 배경처럼 번진 색 덩어리. 스크롤해도 고정된다.
+     홈 화면 앱에서는 iOS가 화면 맨 아래 띠를 페이지 바깥으로 두어 html 배경색만 보인다.
+     그래서 배경이 아래로 갈수록 그 색(#141a2e)으로 스며들게 해서 경계가 생기지 않게 한다. */
+  body::before {
+    content: ""; position: fixed; inset: 0; z-index: -1;
+    background:
+      linear-gradient(to bottom, transparent 62%, #141a2e 94%),
+      radial-gradient(90% 60% at 12% 8%, #4a6fd6 0%, transparent 62%),
+      radial-gradient(80% 55% at 95% 22%, #8a4fc9 0%, transparent 60%),
+      radial-gradient(95% 55% at 72% 78%, #d9703a 0%, transparent 62%),
+      radial-gradient(80% 50% at 0% 70%, #1f7f8f 0%, transparent 60%),
+      #141a2e;
+  }
+  main { max-width: 560px; margin: 0 auto; }
+
+  h1 { font-size: 34px; font-weight: 700; letter-spacing: -.5px; margin: 6px 4px 12px; }
+  h2 { font-size: 20px; font-weight: 700; letter-spacing: -.2px; margin: 26px 4px 10px; }
+
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 2px; }
+  .chip {
+    display: flex; align-items: center; gap: 7px;
+    padding: 7px 12px 7px 9px; border-radius: 999px;
+    background: var(--tile); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6);
+    font-size: 13px; font-weight: 600;
+  }
+  .chip[hidden] { display: none; }
+  .chip svg { width: 18px; height: 18px; }
+  .chip small { display: block; font-size: 11px; font-weight: 500; color: var(--ink-2); }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .wide { grid-column: 1 / -1; }
+
+  .tile {
+    position: relative; overflow: hidden;
+    min-height: 68px; padding: 12px 14px;
+    display: flex; align-items: center; gap: 11px;
+    border: 0; border-radius: var(--radius); text-align: left;
+    font: inherit; color: var(--ink);
+    background: var(--tile); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6);
+    transition: background .2s, color .2s, transform .12s;
+  }
+  button.tile { cursor: pointer; }
+  button.tile:active { transform: scale(.97); }
+  .tile.on { background: var(--tile-on); color: var(--ink-on); }
+  .tile.busy { opacity: .7; }
+  .tile.disabled, .round.disabled { opacity: .45; pointer-events: none; }
+
+  .icon {
+    flex: none; width: 36px; height: 36px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: rgba(255, 255, 255, .14);
+  }
+  .tile.on .icon { background: var(--accent); color: #fff; }
+  .icon svg { width: 20px; height: 20px; }
+  .label { min-width: 0; }
+  .name, .status { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .name { font-weight: 600; }
+  .status { font-size: 13px; color: var(--ink-2); }
+  .tile.on .status { color: var(--ink-on-2); }
+
+  /* 타일 전체가 슬라이더: 채워진 부분이 값이다. */
+  .slider { touch-action: none; cursor: ew-resize; }
+  .slider .fill {
+    position: absolute; inset: 0 auto 0 0; width: 0;
+    background: rgba(255, 255, 255, .26);
+    transition: width .18s;
+  }
+  .slider.dragging .fill { transition: none; }
+  .slider > :not(.fill) { position: relative; }
+  .slider .value { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  /* 재생 중 카드 */
+  .now { align-items: stretch; flex-direction: column; gap: 14px; padding: 14px; }
+  .track { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .progress .bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.18); overflow: hidden; }
+  .progress .played { height: 100%; width: 0; border-radius: 2px; background: #fff; }
+  .progress .times {
+    display: flex; justify-content: space-between; margin-top: 6px;
+    font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-2);
+  }
+  .art {
+    flex: none; width: 60px; height: 60px; border-radius: 12px;
+    background: rgba(255, 255, 255, .12) center / cover no-repeat;
+    display: grid; place-items: center;
+  }
+  .art svg { width: 26px; height: 26px; opacity: .7; }
+  .art.has svg { display: none; }
+  .track .name { font-size: 17px; }
+  .transport { display: flex; justify-content: center; gap: 22px; }
+  .round {
+    width: 48px; height: 48px; border-radius: 50%; border: 0;
+    display: grid; place-items: center; cursor: pointer;
+    color: var(--ink); background: rgba(255, 255, 255, .14);
+    transition: transform .12s, background .2s;
+  }
+  .round:active { transform: scale(.92); }
+  .round svg { width: 22px; height: 22px; }
+  .round.main { width: 56px; height: 56px; background: var(--tile-on); color: var(--ink-on); }
+  .round.main svg { width: 26px; height: 26px; }
+
+  #toast {
+    position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 22px);
+    transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+    max-width: calc(100% - 40px); padding: 11px 16px; border-radius: 16px;
+    background: rgba(20, 20, 24, .88); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+    font-size: 14px; font-weight: 500; text-align: center;
+    transition: opacity .25s, transform .25s;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #update {
+    position: fixed; z-index: 10; left: 50%; top: calc(env(safe-area-inset-top) + 10px); transform: translateX(-50%);
+    border: 0; padding: 11px 18px; border-radius: 999px; white-space: nowrap; cursor: pointer;
+    background: rgba(245, 245, 247, .95); color: #1c1c1e; font-family: inherit; font-size: 14px; font-weight: 500;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, .35);
+  }
+  #update[hidden] { display: none; }
+  #update b { margin-left: 8px; font-weight: 700; color: #e8912d; }
+  a { color: inherit; text-decoration: none; }
+  a.chip, h2 a, a.track { cursor: pointer; transition: opacity .15s; }
+  button.chip { border: 0; font-family: inherit; color: inherit; text-align: left; cursor: pointer; transition: opacity .15s; }
+  button.chip:active, button.chip.busy { opacity: .6; }
+  .actions { display: flex; gap: 10px; }
+  .action {
+    flex: 1; padding: 12px 8px; border: 0; border-radius: 14px; text-align: center; cursor: pointer;
+    font: inherit; font-weight: 600; color: var(--ink); background: rgba(255, 255, 255, .14);
+    transition: opacity .15s;
+  }
+  .action:active { opacity: .6; }
+  .action.busy { opacity: .6; pointer-events: none; }
+  /* 접을 수 있는 섹션 제목 */
+  h2 { display: flex; align-items: center; }
+  h2 button {
+    all: unset; cursor: pointer; display: flex; align-items: center; gap: 6px; flex: 1;
+  }
+  h2 .open-app { font-size: 15px; font-weight: 600; color: var(--ink-2); padding: 4px 0 4px 12px; }
+  h2 button::after {
+    content: "›"; color: var(--ink-2); font-weight: 600; transform: rotate(90deg); transition: transform .2s;
+  }
+  h2 button[aria-expanded="false"]::after { transform: none; }
+  h2 .count { color: var(--ink-2); font-weight: 600; }
+  .art.video { width: 96px; height: 54px; }
+  a.chip:active, h2 a:active, a.track:active { opacity: .6; }
+  h2 a::after { content: " ›"; }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-speaker" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9.5v5a1 1 0 0 0 1 1h3l4.3 3.6a1 1 0 0 0 1.7-.8V5.700a1 1 0 0 0-1.700-.8L7 8.5H4a1 1 0 0 0-1 1Z"/><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" d="M16 9a4.200 4.200 0 0 1 0 6M18.600 6.400a8 8 0 0 1 0 11.200"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path fill="currentColor" d="M3 9.5v5a1 1 0 0 0 1 1h3l4.3 3.6a1 1 0 0 0 1.7-.8V5.700a1 1 0 0 0-1.700-.8L7 8.5H4a1 1 0 0 0-1 1Z"/><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" d="m16.500 9.500 5 5m0-5-5 5"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path fill="currentColor" d="M19 3.600v11.650a3.250 3.250 0 1 1-1.800-2.900V7.300l-8 1.700v8.250a3.250 3.250 0 1 1-1.800-2.900V5.600a1 1 0 0 1 .800-1l9.600-2a1 1 0 0 1 1.200 1Z"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M7 4.800v14.400a1 1 0 0 0 1.500.86l12.300-7.200a1 1 0 0 0 0-1.720L8.500 3.940A1 1 0 0 0 7 4.800Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><rect x="5.500" y="4" width="4.500" height="16" rx="1.300" fill="currentColor"/><rect x="14" y="4" width="4.500" height="16" rx="1.300" fill="currentColor"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" d="M3 6.200v11.600a1 1 0 0 0 1.550.83L12 13.700v4.100a1 1 0 0 0 1.550.83l8-5.800a1 1 0 0 0 0-1.660l-8-5.800A1 1 0 0 0 12 6.200v4.100L4.550 5.370A1 1 0 0 0 3 6.200Z"/></symbol>
+    <symbol id="i-prev" viewBox="0 0 24 24"><path fill="currentColor" d="M21 6.200v11.600a1 1 0 0 1-1.550.83L12 13.700v4.100a1 1 0 0 1-1.550.83l-8-5.800a1 1 0 0 1 0-1.660l8-5.800A1 1 0 0 1 12 6.200v4.100l7.450-4.930A1 1 0 0 1 21 6.200Z"/></symbol>
+    <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="3.500" fill="none" stroke="currentColor" stroke-width="1.800"/><path fill="currentColor" d="M10 9.300v5.400a.600.600 0 0 0 .900.520l4.600-2.700a.600.600 0 0 0 0-1.040l-4.600-2.700a.600.600 0 0 0-.900.520Z"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path fill="currentColor" d="M20.300 14.600A8.600 8.600 0 0 1 9.400 3.700a.700.700 0 0 0-.900-.860A9.600 9.600 0 1 0 21.160 15.500a.700.700 0 0 0-.860-.900Z"/></symbol>
+  </defs>
+</svg>
+
+<main>
+  <h1>Mac mini</h1>
+  <div class="chips">
+    <div class="chip"><svg><use id="chip-sound-icon" href="#i-speaker"/></svg><div><span id="chip-sound">–</span><small>사운드</small></div></div>
+    <button class="chip" id="chip-handoff" aria-label="Spotify 핸드오프"><svg><use href="#i-note"/></svg><div><span id="chip-handoff-name">맥으로</span><small>핸드오프</small></div></button>
+    <a class="chip" id="chip-youtube" hidden aria-label="YouTube 이 기기에서 이어 보기"><svg><use href="#i-video"/></svg><div><span>이어 보기</span><small>YouTube</small></div></a>
+  </div>
+
+  <h2><button data-collapse="sound" aria-expanded="true">사운드</button></h2>
+  <div class="grid" data-body="sound">
+    <div class="tile slider wide" id="sys-volume" role="slider" aria-label="맥 볼륨" aria-valuemin="0" aria-valuemax="100" tabindex="0">
+      <div class="fill"></div>
+      <span class="icon"><svg><use href="#i-speaker"/></svg></span>
+      <span class="label"><span class="name">맥 볼륨</span><span class="status">시스템 출력</span></span>
+      <span class="value">–</span>
+    </div>
+    <button class="tile" id="mute" aria-pressed="false">
+      <span class="icon"><svg><use href="#i-speaker"/></svg></span>
+      <span class="label"><span class="name">소리</span><span class="status">–</span></span>
+    </button>
+    <button class="tile" id="sleep">
+      <span class="icon"><svg><use href="#i-moon"/></svg></span>
+      <span class="label"><span class="name">화면</span><span class="status">–</span></span>
+    </button>
+  </div>
+
+  <div id="media-section" hidden>
+    <h2><button data-collapse="media" aria-expanded="true">재생 중인 미디어 <span class="count" id="media-count"></span></button></h2>
+    <div class="grid" id="media-list" data-body="media"></div>
+  </div>
+  <template id="media-card">
+    <div class="tile now wide">
+      <div class="track">
+        <div class="art"><svg><use href="#i-note"/></svg></div>
+        <div class="label"><span class="name"></span><span class="status" data-role="artist"></span><span class="status" data-role="app"></span></div>
+      </div>
+      <div class="transport">
+        <button class="round" data-command="previous" aria-label="이전"><svg><use href="#i-prev"/></svg></button>
+        <button class="round main" data-command="toggle" aria-label="재생/일시 정지"><svg><use href="#i-play"/></svg></button>
+        <button class="round" data-command="next" aria-label="다음"><svg><use href="#i-next"/></svg></button>
+      </div>
+    </div>
+  </template>
+
+  <h2><button data-collapse="spotify" aria-expanded="true">Spotify</button><a class="open-app" href="spotify:">앱 열기</a></h2>
+  <div class="grid" data-body="spotify">
+    <div class="tile now wide">
+      <a class="track" href="spotify:" aria-label="Spotify 앱 열기">
+        <div class="art" id="art"><svg><use href="#i-note"/></svg></div>
+        <div class="label"><span class="name" id="title">–</span><span class="status" id="artist">&nbsp;</span><span class="status" id="device">&nbsp;</span></div>
+      </a>
+      <div class="progress" id="sp-progress" hidden>
+        <div class="bar"><div class="played" id="sp-played"></div></div>
+        <div class="times"><span id="sp-elapsed">0:00</span><span id="sp-duration">0:00</span></div>
+      </div>
+      <div class="transport">
+        <button class="round" id="prev" aria-label="이전 곡"><svg><use href="#i-prev"/></svg></button>
+        <button class="round main" id="toggle" aria-label="재생/일시 정지"><svg><use id="toggle-icon" href="#i-play"/></svg></button>
+        <button class="round" id="next" aria-label="다음 곡"><svg><use href="#i-next"/></svg></button>
+      </div>
+    </div>
+    <div class="tile slider wide" id="sp-volume" role="slider" aria-label="Spotify 볼륨" aria-valuemin="0" aria-valuemax="100" tabindex="0">
+      <div class="fill"></div>
+      <span class="icon"><svg><use href="#i-note"/></svg></span>
+      <span class="label"><span class="name">Spotify 볼륨</span><span class="status">앱 볼륨</span></span>
+      <span class="value">–</span>
+    </div>
+    <button class="tile wide" id="handoff">
+      <span class="icon"><svg><use href="#i-note"/></svg></span>
+      <span class="label"><span class="name" id="handoff-name">맥으로 핸드오프</span><span class="status" id="handoff-status">다른 기기의 재생을 맥으로 가져오기</span></span>
+    </button>
+  </div>
+
+  <div id="youtube-section" hidden>
+    <h2><button data-collapse="youtube" aria-expanded="true">YouTube 최근 재생</button></h2>
+    <div class="grid" data-body="youtube">
+      <div class="tile now wide">
+        <div class="track">
+          <div class="art video" id="yt-art"></div>
+          <div class="label"><span class="name" id="yt-title">–</span><span class="status" id="yt-channel">&nbsp;</span><span class="status" id="yt-where">&nbsp;</span></div>
+        </div>
+        <div class="actions">
+          <a class="action" id="yt-here">이 기기에서 이어 보기</a>
+          <button class="action" id="yt-mac">맥에서 이어 보기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<div id="toast" role="status"></div>
+<button id="update" hidden>새 버전이 있습니다 <b>새로고침</b></button>
+
+<script>
+const $ = id => document.getElementById(id);
+
+// 예전 단축어가 붙여 보내던 #t=... 조각은 더 이상 쓰지 않는다.
+if (location.hash) history.replaceState(null, "", location.pathname);
+
+const WEB_VERSION = "__WEB_VERSION__";   // 서버가 페이지를 내려줄 때 판 번호로 바꿔 넣는다
+$("update").onclick = () => location.reload();
+let toastTimer;
+function toast(message) {
+  $("toast").textContent = message;
+  $("toast").classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $("toast").classList.remove("show"), 3200);
+}
+
+async function call(path, body) {
+  let res;
+  try {
+    res = await fetch(path, body === undefined ? {} : {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch (e) {
+    // 요청이 서버에 닿지 못한 경우. 원인을 서버 로그에 남긴다.
+    new Image().src = "/log?" + new URLSearchParams({ at: path, err: String(e).slice(0, 120), proto: location.protocol });
+    throw new Error("맥에 연결하지 못했습니다.");
+  }
+  const text = await res.text();
+  let data; try { data = JSON.parse(text); } catch { data = { text }; }
+  if (!res.ok) throw Object.assign(new Error(data.error || data.text || "요청 실패 (" + res.status + ")"), { code: data.code });
+  return data;
+}
+
+// ---------- 슬라이더 타일 ----------
+function slider(el, onChange) {
+  const fill = el.querySelector(".fill"), valueEl = el.querySelector(".value");
+  let value = null, dragging = false, holdUntil = 0, lastSent = 0, pending;
+  function render() {
+    fill.style.width = (value ?? 0) + "%";
+    valueEl.textContent = value == null ? "–" : value + "%";
+    el.setAttribute("aria-valuenow", value ?? 0);
+  }
+  function send(final) {
+    clearTimeout(pending);
+    const wait = 180 - (Date.now() - lastSent);
+    if (!final && wait > 0) { pending = setTimeout(() => send(false), wait); return; }
+    lastSent = Date.now();
+    holdUntil = Date.now() + 1500;   // 방금 보낸 값이 옛 상태로 덮이지 않게 잠깐 막는다
+    onChange(value);
+  }
+  function fromPointer(e) {
+    const r = el.getBoundingClientRect();
+    value = Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * 100);
+    render();
+  }
+  el.addEventListener("pointerdown", e => {
+    dragging = true; el.classList.add("dragging"); el.setPointerCapture(e.pointerId);
+    fromPointer(e); send(false);
+  });
+  el.addEventListener("pointermove", e => { if (dragging) { fromPointer(e); send(false); } });
+  const end = () => { if (dragging) { dragging = false; el.classList.remove("dragging"); send(true); } };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", end);
+  el.addEventListener("keydown", e => {
+    const step = { ArrowRight: 5, ArrowUp: 5, ArrowLeft: -5, ArrowDown: -5 }[e.key];
+    if (!step || value == null) return;
+    e.preventDefault();
+    value = Math.min(100, Math.max(0, value + step)); render(); send(true);
+  });
+  return {
+    set(v) { if (!dragging && Date.now() > holdUntil) { value = v; render(); } },
+    enable(on) { el.classList.toggle("disabled", !on); },
+  };
+}
+
+const sysVolume = slider($("sys-volume"), v =>
+  call("/api/system/volume", { value: v }).then(r => renderSystem(r.system, true)).catch(e => toast(e.message)));
+const spVolume = slider($("sp-volume"), v =>
+  call("/api/spotify/volume", { value: v }).catch(e => toast(e.message)));
+
+// ---------- 화면 갱신 ----------
+let system = { volume: null, muted: false }, spotify = { active: false };
+
+function renderSystem(s, keepSlider) {
+  system = s;
+  if (!keepSlider) sysVolume.set(s.volume);
+  sysVolume.enable(s.volume != null);
+  $("sleep").classList.toggle("on", s.display_on === true);
+  $("sleep").querySelector(".status").textContent =
+    s.display_on == null ? "눌러서 끄기" : s.display_on ? "켜짐 · 눌러서 끄기" : "꺼짐 · 눌러서 켜기";
+  const audible = !s.muted;
+  $("mute").classList.toggle("on", audible);
+  $("mute").setAttribute("aria-pressed", audible);
+  $("mute").querySelector(".status").textContent = audible ? "켬" : "음소거";
+  $("mute").querySelector("use").setAttribute("href", audible ? "#i-speaker" : "#i-mute");
+  $("chip-sound-icon").setAttribute("href", audible ? "#i-speaker" : "#i-mute");
+  $("chip-sound").textContent = s.muted ? "음소거" : s.volume == null ? "조절 불가" : s.volume + "%";
+}
+
+// 재생 위치. 서버 값은 3초마다 오므로, 그 사이에는 재생 중일 때 흐른 시간을 더해 그린다.
+const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+let progressAt = 0;
+function drawProgress() {
+  const p = spotify, show = !!(p.active && p.duration);
+  $("sp-progress").hidden = !show;
+  if (!show) return;
+  const now = Math.min(p.duration, p.progress + (p.playing ? (Date.now() - progressAt) / 1000 : 0));
+  $("sp-played").style.width = (now / p.duration * 100) + "%";
+  $("sp-elapsed").textContent = clock(now);
+  $("sp-duration").textContent = clock(p.duration);
+}
+setInterval(drawProgress, 500);
+
+function renderSpotify(p) {
+  spotify = p;
+  progressAt = Date.now();
+  drawProgress();
+  $("title").textContent = p.active ? (p.title || "알 수 없는 항목") : "재생 중인 항목 없음";
+  $("artist").textContent = p.active ? (p.artist || " ") : (p.error || "핸드오프로 맥에서 이어서 재생하세요");
+  $("device").textContent = p.active && p.device ? p.device + "에서 재생" : " ";
+  $("art").classList.toggle("has", !!p.art);
+  $("art").style.backgroundImage = p.art ? `url("${p.art}")` : "";
+  $("toggle-icon").setAttribute("href", p.playing ? "#i-pause" : "#i-play");
+  // Spotify 볼륨은 맥이 재생 기기일 때만 조절한다.
+  const volumeOnMac = p.active && p.on_mac && p.volume != null;
+  spVolume.set(volumeOnMac ? p.volume : null);
+  spVolume.enable(volumeOnMac);
+  // 맥에서 재생 중이면 같은 타일이 아이폰으로 되돌려 보내는 버튼이 된다.
+  const onMac = !!(p.active && p.on_mac);
+  $("handoff").classList.toggle("on", onMac);
+  $("handoff-name").textContent = onMac ? "아이폰으로 보내기" : "맥으로 핸드오프";
+  $("handoff-status").textContent = onMac ? "지금 맥에서 재생 중" : "다른 기기의 재생을 맥으로 가져오기";
+  $("chip-handoff-name").textContent = onMac ? "아이폰으로" : "맥으로";
+}
+
+// 맥에서 미디어를 재생하고 있는 앱 전부를 카드로 보여 준다 (Spotify, 브라우저 영상 등).
+const COMMAND_ID = { toggle: 2, next: 4, previous: 5 };
+let mediaShown = "";
+function renderMedia(list) {
+  list = list || [];
+  $("media-section").hidden = !list.length;
+  $("media-count").textContent = list.length;
+  // 재생 위치는 계속 바뀌므로 카드를 다시 그릴지 판단할 때는 뺀다.
+  const snapshot = JSON.stringify(list, (key, value) => (key === "elapsed" || key === "t" ? undefined : value));
+  if (snapshot === mediaShown) return;   // 바뀐 게 없으면 그대로 둔다 (누르는 중인 버튼이 사라지지 않게)
+  mediaShown = snapshot;
+  $("media-list").replaceChildren(...list.map(m => {
+    const card = $("media-card").content.firstElementChild.cloneNode(true);
+    card.dataset.bundle = m.bundle;
+    card.querySelector(".name").textContent = m.title;
+    card.querySelector('[data-role="artist"]').textContent = m.artist || m.album || "\u00a0";
+    card.querySelector('[data-role="app"]').textContent = [m.app, m.playing ? "재생 중" : "일시 정지"].filter(Boolean).join(" · ");
+    const art = card.querySelector(".art");
+    art.classList.toggle("has", !!m.art);
+    if (m.art) art.style.backgroundImage = `url("${m.art}")`;
+    card.querySelector('[data-command="toggle"] use').setAttribute("href", m.playing ? "#i-pause" : "#i-play");
+    // macOS는 재생 명령을 '지금 재생 중'으로 잡은 앱 하나에만 전달한다. 다른 앱 카드에서 누르면
+    // 엉뚱한 앱이 반응하므로, 서버가 조작 가능하다고 한 카드에서 그 앱이 받는 명령만 누를 수 있게 한다.
+    for (const button of card.querySelectorAll("[data-command]"))
+      button.classList.toggle("disabled", !m.controllable || !(m.commands || []).includes(COMMAND_ID[button.dataset.command]));
+    if (!m.controllable) card.querySelector('[data-role="app"]').textContent += " · 조작 불가";
+    return card;
+  }));
+}
+
+$("media-list").addEventListener("click", e => {
+  const button = e.target.closest("[data-command]");
+  if (!button) return;
+  act(button, "/api/media/command", { bundle: button.closest("[data-bundle]").dataset.bundle, command: button.dataset.command });
+});
+
+// 섹션 접기. 제목을 누르면 바로 아래 내용이 접히고, 접은 상태는 이 기기에 기억해 둔다.
+for (const button of document.querySelectorAll("[data-collapse]")) {
+  const key = button.dataset.collapse, body = document.querySelector(`[data-body="${key}"]`);
+  const set = collapsed => {
+    button.setAttribute("aria-expanded", !collapsed);
+    body.hidden = collapsed;
+    localStorage.setItem("collapsed:" + key, collapsed ? "1" : "");
+  };
+  button.onclick = () => set(!body.hidden);
+  set(localStorage.getItem("collapsed:" + key) === "1");
+}
+
+// ---------- YouTube 이어 보기 ----------
+// 어느 기기에서 봤든 마지막으로 보던 영상(계정의 시청 기록)을 이 기기나 맥에서 이어 본다.
+const onPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+let youtubeLast = null;
+
+function renderYoutube(last) {
+  youtubeLast = last;
+  $("youtube-section").hidden = !last;
+  if (!last) return syncYoutubeChip();
+  $("yt-title").textContent = last.title || "제목 없음";
+  $("yt-channel").textContent = last.channel || "\u00a0";
+  $("yt-where").textContent = last.where || "\u00a0";
+  $("yt-art").style.backgroundImage = `url("https://i.ytimg.com/vi/${last.id}/mqdefault.jpg")`;
+  const query = `v=${last.id}` + (last.t ? `&t=${last.t}s` : "");
+  // 아이폰에서는 YouTube 앱으로, 그 밖에서는 브라우저 새 탭으로 연다.
+  $("yt-here").href = (onPhone ? "youtube://www.youtube.com/watch?" : "https://www.youtube.com/watch?") + query;
+  $("yt-here").target = onPhone ? "" : "_blank";
+  syncYoutubeChip();
+}
+// 상단 배지는 "이 기기에서 이어 보기"와 같은 링크다.
+function syncYoutubeChip() {
+  const chip = $("chip-youtube"), here = $("yt-here");
+  chip.hidden = !youtubeLast;
+  if (!youtubeLast) return;
+  chip.href = here.href;
+  chip.target = here.target;
+  chip.title = youtubeLast.title || "";
+}
+
+async function refreshYoutube(fresh) {
+  if (document.hidden) return;
+  try { renderYoutube((await call("/api/youtube/last" + (fresh ? "?fresh" : ""))).last); }
+  catch (e) { /* 기록을 못 읽으면 섹션을 그대로 둔다 */ }
+}
+
+$("yt-here").onclick = $("chip-youtube").onclick = () => {
+  if (!youtubeLast) return;
+  // 이 기기로 넘어오는 동안 맥에서 재생 중이던 같은 영상은 멈춘다 (keepalive: 앱으로 넘어가도 요청이 끊기지 않는다).
+  fetch("/api/youtube/pause", {
+    method: "POST", keepalive: true,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ id: youtubeLast.id }),
+  }).catch(() => {});
+};
+$("yt-mac").onclick = async () => {
+  if (!youtubeLast) return;
+  const r = await act($("yt-mac"), "/api/youtube/continue-on-mac", { id: youtubeLast.id, t: youtubeLast.t }, 1500);
+  if (r) toast("맥에서 이어서 재생합니다.");
+};
+
+let refreshing = false;
+async function refresh() {
+  if (refreshing || document.hidden) return;
+  refreshing = true;
+  try {
+    const s = await call("/api/state");
+    // 서버의 페이지가 이 페이지를 받은 뒤 바뀌었으면 새로고침을 권한다.
+    $("update").hidden = !(s.version && s.version !== WEB_VERSION);
+    renderSystem(s.system);
+    renderSpotify(s.spotify);
+    renderMedia(s.media);
+  } catch (e) { toast(e.message); }
+  refreshing = false;
+}
+
+// ---------- 버튼 ----------
+async function act(el, path, body, after = 700) {
+  el.classList.add("busy");
+  try { const r = await call(path, body ?? {}); if (r.system) renderSystem(r.system); return r; }
+  catch (e) { toast(e.message); }
+  finally { el.classList.remove("busy"); setTimeout(refresh, after); }
+}
+
+$("mute").onclick = () => act($("mute"), "/api/system/mute", { muted: !system.muted }, 0);
+// 화면 타일: 켜져 있으면 끄고, 꺼져 있으면 켠다. 상태를 모르면 끄기만 한다.
+$("sleep").onclick = () => {
+  const wake = system.display_on === false;
+  act($("sleep"), wake ? "/api/display/wake" : "/api/display/sleep", {}, 1500)
+    .then(r => r && toast(wake ? "화면을 켰습니다." : "화면을 껐습니다."));
+};
+$("prev").onclick = () => act($("prev"), "/api/spotify/previous");
+$("next").onclick = () => act($("next"), "/api/spotify/next");
+$("toggle").onclick = () => {
+  const playing = spotify.playing;
+  $("toggle-icon").setAttribute("href", playing ? "#i-play" : "#i-pause");   // 먼저 바꿔 보여 준다
+  act($("toggle"), playing ? "/api/spotify/pause" : "/api/spotify/play");
+};
+async function sendToPhone() {
+  const tile = $("handoff");
+  tile.classList.add("busy");
+  try {
+    await call("/api/spotify/to-phone", {});
+    toast("아이폰으로 보냈습니다.");
+  } catch (e) {
+    if (e.code !== "phone_missing") { toast(e.message); renderSpotify(spotify); return; }
+    // 아이폰의 Spotify가 기기 목록에 없다. 서버가 앱이 뜰 때까지 기다렸다가 넘기도록 맡겨 두고
+    // (keepalive: 이 페이지가 뒤로 밀려도 요청이 끊기지 않는다) Spotify 앱을 연다.
+    fetch("/api/spotify/to-phone", {
+      method: "POST", keepalive: true,
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ wait: true }),
+    }).catch(() => {});
+    location.href = "spotify:";
+  } finally {
+    tile.classList.remove("busy");
+    setTimeout(refresh, 1200);
+  }
+}
+
+$("handoff").onclick = async () => {
+  if (spotify.active && spotify.on_mac) {
+    $("handoff-status").textContent = "보내는 중…";
+    return sendToPhone();
+  }
+  $("handoff-status").textContent = "가져오는 중…";
+  const r = await act($("handoff"), "/handoff", {}, 1200);
+  if (r) toast(r.text || "맥으로 전환했습니다.");
+  else renderSpotify(spotify);   // 실패하면 타일 문구를 원래대로 돌린다
+};
+
+// 상단 배지는 아래 핸드오프 타일과 같은 동작을 한다.
+$("chip-handoff").onclick = async () => {
+  const chip = $("chip-handoff");
+  if (chip.classList.contains("busy")) return;
+  chip.classList.add("busy");
+  try { await $("handoff").onclick(); } finally { chip.classList.remove("busy"); }
+};
+
+refresh();
+setInterval(refresh, 3000);
+document.addEventListener("visibilitychange", refresh);
+// 시청 기록은 자주 읽을 필요가 없다. 화면에 돌아올 때와 1분마다만 새로 읽는다.
+refreshYoutube(true);
+setInterval(() => refreshYoutube(false), 60000);
+document.addEventListener("visibilitychange", () => refreshYoutube(true));
+</script>
+</body>
+</html>
