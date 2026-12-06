@@ -1,5 +1,5 @@
 // Aside 브라우저(YouTube에 로그인된 상태)에서 시청 기록 페이지를 받아, 가장 최근에 본 영상 하나를
-// JSON으로 출력한다. handoff.py가 `aside repl`로 실행한다. YouTube 페이지 구조가 바뀌면 null이 나온다.
+// JSON으로 출력한다. mac_control.py가 `aside repl`로 실행한다. YouTube 페이지 구조가 바뀌면 null이 나온다.
 const html = await (await fetch("https://www.youtube.com/feed/history")).text();
 const match = html.match(/var ytInitialData = (\{.*?\});<\/script>/s);
 let last = null;

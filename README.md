@@ -20,8 +20,8 @@
 ## 설치
 
 ```sh
-./handoff.py setup <client_id>   # client id 저장 + Spotify 로그인
-./handoff.py install             # 로그인 시 자동 실행되도록 launchd 등록
+./mac_control.py setup <client_id>   # client id 저장 + Spotify 로그인
+./mac_control.py install             # 로그인 시 자동 실행되도록 launchd 등록
 ./build_shortcut.py              # 아이폰용 단축어를 dist/ 에 생성
 ```
 
@@ -30,12 +30,12 @@
 그 밖의 명령:
 
 ```sh
-./handoff.py transfer    # 지금 바로 이 맥으로 재생 전환
-./handoff.py serve       # 서버를 직접 실행
-./handoff.py uninstall   # launchd 등록 해제
+./mac_control.py transfer    # 지금 바로 이 맥으로 재생 전환
+./mac_control.py serve       # 서버를 직접 실행
+./mac_control.py uninstall   # launchd 등록 해제
 ```
 
-설정과 토큰은 `~/.config/spotify-handoff/` 에, 로그는 `~/Library/Logs/spotify-handoff.log` 에 저장됩니다.
+설정과 토큰은 `~/.config/mac-control/` 에, 로그는 `~/Library/Logs/mac-control.log` 에 저장됩니다.
 
 ## 접근 제어
 

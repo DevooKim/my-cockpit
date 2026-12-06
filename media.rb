@@ -1,4 +1,4 @@
-# 맥에서 미디어를 재생하고 있는 앱 전부를 조회하고 조작한다. handoff.py가 /usr/bin/ruby로 실행한다.
+# 맥에서 미디어를 재생하고 있는 앱 전부를 조회하고 조작한다. mac_control.py가 /usr/bin/ruby로 실행한다.
 #
 #   media.rb list                 재생 앱 목록(JSON): 제목, 가수, 재생 여부, 그림 유무
 #   media.rb art <bundle id>      그 앱의 그림(base64 JSON)

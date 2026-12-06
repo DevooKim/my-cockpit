@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""아이폰 등 다른 기기에서 재생 중인 Spotify를 이 맥으로 넘겨받는다.
+"""아이폰 등 tailnet의 다른 기기에서 이 맥을 조작한다: Spotify 핸드오프, 미디어, 볼륨, 화면.
 
 사용법:
-  handoff.py setup <client_id>   client id 저장 + Spotify 로그인
-  handoff.py auth                Spotify 로그인만 다시
-  handoff.py transfer            지금 바로 이 맥으로 재생 전환
-  handoff.py serve               대시보드와 제어 API 서버 실행
-  handoff.py install             로그인 시 자동 실행되도록 launchd 등록
-  handoff.py uninstall           launchd 등록 해제
+  mac_control.py setup <client_id>   client id 저장 + Spotify 로그인
+  mac_control.py auth                Spotify 로그인만 다시
+  mac_control.py transfer            지금 바로 이 맥으로 재생 전환
+  mac_control.py serve               대시보드와 제어 API 서버 실행
+  mac_control.py install             로그인 시 자동 실행되도록 launchd 등록
+  mac_control.py uninstall           launchd 등록 해제
 """
 
 import base64
@@ -33,7 +33,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-CONFIG_DIR = Path.home() / ".config" / "spotify-handoff"
+CONFIG_DIR = Path.home() / ".config" / "mac-control"
 CONFIG_FILE = CONFIG_DIR / "config.json"
 TOKEN_FILE = CONFIG_DIR / "tokens.json"
 
@@ -42,9 +42,9 @@ SCOPES = "user-read-playback-state user-modify-playback-state"
 ACCOUNTS = "https://accounts.spotify.com"
 API = "https://api.spotify.com/v1"
 
-LABEL = "local.spotify-handoff"
+LABEL = "local.mac-control"
 PLIST = Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
-LOG = Path.home() / "Library" / "Logs" / "spotify-handoff.log"
+LOG = Path.home() / "Library" / "Logs" / "mac-control.log"
 
 DEFAULT_PORT = 8765
 TAILNET = ipaddress.ip_network("100.64.0.0/10")
@@ -80,7 +80,7 @@ def _write(path, data):
 def load_config():
     cfg = _read(CONFIG_FILE)
     if not cfg.get("client_id"):
-        raise HandoffError("client_id가 없습니다. `handoff.py setup <client_id>`를 먼저 실행하세요.")
+        raise HandoffError("client_id가 없습니다. `mac_control.py setup <client_id>`를 먼저 실행하세요.")
     return cfg
 
 
@@ -168,7 +168,7 @@ def access_token():
         cfg = load_config()
         refresh = _read(TOKEN_FILE).get("refresh_token")
         if not refresh:
-            raise HandoffError("Spotify 로그인이 필요합니다. `handoff.py auth`를 실행하세요.")
+            raise HandoffError("Spotify 로그인이 필요합니다. `mac_control.py auth`를 실행하세요.")
         tok = _post_token({
             "grant_type": "refresh_token",
             "refresh_token": refresh,

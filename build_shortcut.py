@@ -15,7 +15,7 @@ import sys
 import uuid
 from pathlib import Path
 
-CONFIG = Path.home() / ".config" / "spotify-handoff" / "config.json"
+CONFIG = Path.home() / ".config" / "mac-control" / "config.json"
 DIST = Path(__file__).resolve().parent / "dist"
 
 
