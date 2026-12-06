@@ -609,6 +609,41 @@ def youtube_continue_on_mac(body):
     _youtube_last["at"] = 0.0
 
 
+# ---------- Netflix 이어 보기 ----------
+
+NETFLIX_CONTINUE_JS = Path(__file__).resolve().parent / "netflix_continue.js"
+NETFLIX_ID = re.compile(r"[1-9][0-9]{0,15}")
+_netflix_last = {"value": None, "at": 0.0}
+_netflix_lock = threading.Lock()
+
+
+def netflix_last():
+    with _netflix_lock:
+        if _netflix_last["at"] and time.monotonic() - _netflix_last["at"] < 45:
+            return _netflix_last["value"]
+        last = _aside(NETFLIX_CONTINUE_JS.read_text())
+        if last is not None:
+            if (not isinstance(last, dict) or not isinstance(last.get("id"), str)
+                    or not NETFLIX_ID.fullmatch(last["id"]) or not isinstance(last.get("title"), str)):
+                raise HandoffError("Netflix 이어 보기 정보를 읽지 못했습니다.")
+            last = {"id": last["id"], "title": last["title"]}
+        _netflix_last.update(value=last, at=time.monotonic())
+        return last
+
+
+def _open_in_browser(bundle, url):
+    res = subprocess.run(["open", "-b", bundle, url], capture_output=True, timeout=8)
+    if res.returncode != 0:
+        raise HandoffError("맥의 브라우저에서 페이지를 열지 못했습니다.")
+
+
+def netflix_continue_on_mac(body):
+    video = body.get("id")
+    if not isinstance(video, str) or not NETFLIX_ID.fullmatch(video):
+        raise HandoffError("잘못된 Netflix 영상 ID입니다.")
+    _open_in_browser("com.apple.Safari", f"https://www.netflix.com/watch/{video}")
+
+
 def media_command(body):
     """재생 앱 하나에 재생·일시 정지/다음/이전 명령을 보낸다.
 
@@ -864,6 +899,9 @@ ACTIONS = {
     "/api/media/command": media_command,
     "/api/youtube/pause": youtube_pause,
     "/api/youtube/continue-on-mac": youtube_continue_on_mac,
+    "/api/youtube/open-on-mac": lambda body: _open_in_browser(ASIDE_BUNDLE, "https://www.youtube.com/"),
+    "/api/netflix/continue-on-mac": netflix_continue_on_mac,
+    "/api/netflix/open-on-mac": lambda body: _open_in_browser("com.apple.Safari", "https://www.netflix.com/"),
     "/api/spotify/to-phone": lambda body: transfer_to_phone(wait=25 if body.get("wait") else 0),
     "/api/spotify/volume": lambda body: _spotify_command(
         "PUT", f"/me/player/volume?volume_percent={_percent(body)}", "Spotify 볼륨"),
@@ -1044,6 +1082,8 @@ def serve():
                 self._run(displays_state)
             elif path == "/api/youtube/last":
                 self._run(lambda: {"last": youtube_last(fresh="fresh" in self.path.partition("?")[2])})
+            elif path == "/api/netflix/last":
+                self._run(lambda: {"last": netflix_last()})
             elif path == "/api/media/art":
                 query = urllib.parse.parse_qs(self.path.partition("?")[2])
                 try:

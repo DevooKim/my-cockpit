@@ -320,7 +320,7 @@
 <section id="page-home">
   <h1>My Cockpit</h1>
   <div class="chips">
-    <div class="chip" id="chip-sound-box"><svg><use id="chip-sound-icon" href="#i-speaker"/></svg><div><span id="chip-sound">–</span><small>사운드</small></div></div>
+    <button type="button" class="chip" id="chip-sound-box" aria-label="맥 음소거" aria-pressed="false" disabled><svg aria-hidden="true"><use id="chip-sound-icon" href="#i-speaker"/></svg><span>음소거<small id="chip-sound">–</small></span></button>
     <button class="chip" id="chip-handoff" aria-label="Spotify 핸드오프"><svg><use href="#i-note"/></svg><div><span id="chip-handoff-name">맥으로</span><small>핸드오프</small></div></button>
     <div class="chip" id="chip-kvm" hidden><svg><use href="#i-keyboard"/></svg><div><span id="chip-kvm-name">–</span><small>KVM</small></div></div>
     <a class="chip" id="chip-youtube" hidden aria-label="YouTube 이 기기에서 이어 보기"><svg><use href="#i-video"/></svg><div><span>이어 보기</span><small>YouTube</small></div></a>
@@ -395,18 +395,31 @@
     </button>
   </div>
 
-  <div id="youtube-section" hidden>
-    <h2><button data-collapse="youtube" aria-expanded="true">YouTube 최근 재생</button></h2>
+  <div>
+    <h2><button data-collapse="youtube" aria-expanded="true">YouTube</button></h2>
     <div class="grid" data-body="youtube">
       <div class="tile now wide">
         <div class="track">
           <div class="art video" id="yt-art"></div>
-          <div class="label"><span class="name" id="yt-title">–</span><span class="status" id="yt-channel">&nbsp;</span><span class="status" id="yt-where">&nbsp;</span></div>
+          <div class="label"><span class="name" id="yt-title">YouTube</span><span class="status" id="yt-channel" hidden></span><span class="status" id="yt-where">불러오는 중…</span></div>
         </div>
         <div class="actions">
-          <a class="action" id="yt-here">이 기기에서 이어 보기</a>
-          <button class="action" id="yt-mac">맥에서 이어 보기</button>
+          <a class="action" id="yt-here" href="https://www.youtube.com/" target="_blank" rel="noopener">이 기기에서 열기</a>
+          <button class="action" id="yt-mac">맥에서 열기</button>
         </div>
+      </div>
+    </div>
+  </div>
+  <h2><button data-collapse="netflix" aria-expanded="true">Netflix</button></h2>
+  <div class="grid" data-body="netflix">
+    <div class="tile now wide">
+      <div class="track">
+        <div class="art"><svg aria-hidden="true"><use href="#i-video"/></svg></div>
+        <div class="label"><span class="name" id="nf-title">Netflix</span><span class="status" id="nf-status">불러오는 중…</span></div>
+      </div>
+      <div class="actions">
+        <a class="action" id="nf-here" href="https://www.netflix.com/" target="_blank" rel="noopener">이 기기에서 열기</a>
+        <button class="action" id="nf-mac">맥에서 열기</button>
       </div>
     </div>
   </div>
@@ -582,7 +595,10 @@ function renderSystem(s, keepSlider) {
   $("mute").querySelector(".status").textContent = audible ? "켬" : "음소거";
   $("mute").querySelector("use").setAttribute("href", audible ? "#i-speaker" : "#i-mute");
   $("chip-sound-icon").setAttribute("href", audible ? "#i-speaker" : "#i-mute");
-  $("chip-sound").textContent = s.muted ? "음소거" : s.volume == null ? "조절 불가" : s.volume + "%";
+  const chip = $("chip-sound-box");
+  chip.disabled = false;
+  chip.setAttribute("aria-pressed", s.muted);
+  $("chip-sound").textContent = s.muted ? "켜짐" : "꺼짐";
 }
 
 // 재생 위치. 서버 값은 몇 초마다 오므로, 그 사이에는 재생 중일 때 흐른 시간을 더해 그린다.
@@ -691,18 +707,27 @@ const isIPhone = /iPhone|iPod/.test(navigator.userAgent);   // 이 기기가 바
 const onPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 let youtubeLast = null;
 
-function renderYoutube(last) {
+function renderVideoLinks(prefix, url, resume, native = false) {
+  const here = $(`${prefix}-here`), label = resume ? "이어 보기" : "열기";
+  here.href = url;
+  here.target = native ? "" : "_blank";
+  here.textContent = `이 기기에서 ${label}`;
+  $(`${prefix}-mac`).textContent = `맥에서 ${label}`;
+}
+
+function renderYoutube(last, status = "이어 볼 영상이 없습니다.") {
   youtubeLast = last;
-  $("youtube-section").hidden = !last;
-  if (!last) return syncYoutubeChip();
-  $("yt-title").textContent = last.title || "제목 없음";
-  $("yt-channel").textContent = last.channel || "\u00a0";
-  $("yt-where").textContent = last.where || "\u00a0";
-  $("yt-art").style.backgroundImage = `url("https://i.ytimg.com/vi/${last.id}/mqdefault.jpg")`;
-  const query = `v=${last.id}` + (last.t ? `&t=${last.t}s` : "");
-  // 아이폰에서는 YouTube 앱으로, 그 밖에서는 브라우저 새 탭으로 연다.
-  $("yt-here").href = (onPhone ? "youtube://www.youtube.com/watch?" : "https://www.youtube.com/watch?") + query;
-  $("yt-here").target = onPhone ? "" : "_blank";
+  $("yt-title").textContent = last ? last.title || "제목 없음" : "YouTube";
+  $("yt-channel").textContent = last?.channel || "";
+  $("yt-channel").hidden = !last?.channel;
+  $("yt-where").textContent = last?.where || (last ? "" : status);
+  $("yt-art").style.backgroundImage = last ? `url("https://i.ytimg.com/vi/${last.id}/mqdefault.jpg")` : "";
+  let url = "https://www.youtube.com/";
+  if (last) {
+    if (onPhone) url = url.replace("https:", "youtube:");
+    url += `watch?v=${last.id}` + (last.t ? `&t=${last.t}s` : "");
+  }
+  renderVideoLinks("yt", url, !!last, !!last && onPhone);
   syncYoutubeChip();
 }
 // 상단 배지는 "이 기기에서 이어 보기"와 같은 링크다.
@@ -718,7 +743,7 @@ function syncYoutubeChip() {
 async function refreshYoutube(fresh) {
   if (document.hidden) return;
   try { renderYoutube((await call("/api/youtube/last" + (fresh ? "?fresh" : ""))).last); }
-  catch (e) { /* 기록을 못 읽으면 섹션을 그대로 둔다 */ }
+  catch (e) { renderYoutube(null, "최근 재생을 불러오지 못했습니다."); }
 }
 
 $("yt-here").onclick = $("chip-youtube").onclick = () => {
@@ -731,9 +756,40 @@ $("yt-here").onclick = $("chip-youtube").onclick = () => {
   }).catch(() => {});
 };
 $("yt-mac").onclick = async () => {
-  if (!youtubeLast) return;
-  const r = await act($("yt-mac"), "/api/youtube/continue-on-mac", { id: youtubeLast.id, t: youtubeLast.t }, 1500);
-  if (r) toast("맥에서 이어서 재생합니다.");
+  const button = $("yt-mac"), last = youtubeLast;
+  if (button.classList.contains("busy")) return;
+  if (!last) {
+    if (await act(button, "/api/youtube/open-on-mac")) toast("맥의 Aside에서 YouTube를 열었습니다.");
+    return;
+  }
+  if (await act(button, "/api/youtube/continue-on-mac", { id: last.id, t: last.t }, 1500)) toast("맥에서 이어서 재생합니다.");
+};
+
+// ---------- Netflix 이어 보기 ----------
+let netflixLast = null, netflixLoading = false;
+function renderNetflix(last, status) {
+  netflixLast = last;
+  $("nf-title").textContent = last?.title || "Netflix";
+  $("nf-status").textContent = status;
+  renderVideoLinks("nf", "https://www.netflix.com/" + (last ? `watch/${last.id}` : ""), !!last);
+}
+
+async function refreshNetflix() {
+  if (netflixLoading || document.hidden || isLocked()) return;
+  netflixLoading = true;
+  try {
+    const { last } = await call("/api/netflix/last");
+    renderNetflix(last, last ? "시청 중인 콘텐츠" : "시청 중인 콘텐츠가 없거나 Aside에서 Netflix 프로필을 선택하지 않았습니다.");
+  } catch (e) {
+    renderNetflix(null, "이어 보기를 불러오지 못했습니다. 맥에서 Aside의 Netflix 로그인을 확인하세요.");
+  } finally { netflixLoading = false; }
+}
+
+$("nf-mac").onclick = async () => {
+  const button = $("nf-mac"), last = netflixLast;
+  if (button.classList.contains("busy")) return;
+  const path = last ? "/api/netflix/continue-on-mac" : "/api/netflix/open-on-mac";
+  if (await act(button, path, last && { id: last.id })) toast("맥의 Safari에서 Netflix를 열었습니다.");
 };
 
 // 조회 주기. 기본 모드는 보고 있는 탭을 자주(제어 5초, 디스플레이 10초) 가져온다.
@@ -773,7 +829,10 @@ async function act(el, path, body, after = 700) {
   finally { el.classList.remove("busy"); setTimeout(() => refresh(true), after); }
 }
 
-$("mute").onclick = () => act($("mute"), "/api/system/mute", { muted: !system.muted }, 0);
+$("mute").onclick = $("chip-sound-box").onclick = ({ currentTarget }) => {
+  if ($("mute").classList.contains("busy") || $("chip-sound-box").classList.contains("busy")) return;
+  act(currentTarget, "/api/system/mute", { muted: !system.muted }, 0);
+};
 // 화면 타일: 켜져 있으면 끄고, 꺼져 있으면 켠다. 상태를 모르면 끄기만 한다.
 $("sleep").onclick = () => {
   const wake = system.display_on === false;
@@ -922,7 +981,7 @@ function isLocked() { return document.documentElement.classList.contains("locked
     $("lock-note").textContent = "";
     localStorage.setItem("locked", locked ? "1" : "");
     document.dispatchEvent(new Event("lockchange"));
-    if (!locked) { refresh(true); refreshDisplays(true); }
+    if (!locked) { refresh(true); refreshDisplays(true); refreshNetflix(); }
   };
 
   // 처음 잠글 때 이 기기에 패스키를 하나 만든다. 이후에는 그 패스키로만 풀린다.
@@ -1215,6 +1274,9 @@ document.addEventListener("visibilitychange", () => refresh(true));
 refreshYoutube(true);
 setInterval(() => refreshYoutube(false), 60000);
 document.addEventListener("visibilitychange", () => refreshYoutube(true));
+refreshNetflix();
+setInterval(refreshNetflix, 60000);
+document.addEventListener("visibilitychange", refreshNetflix);
 </script>
 </body>
 </html>
