@@ -1,6 +1,6 @@
-# my-mac-control
+# my-cockpit
 
-휴대폰·태블릿 브라우저에서 맥을 조작하는 개인용 대시보드입니다. 맥에서 서버를 실행하고, 같은 [Tailscale](https://tailscale.com) 네트워크의 기기에서 접속합니다.
+휴대폰·태블릿 브라우저에서 컴퓨터와 모니터를 조작하는 개인용 대시보드입니다. 현재는 macOS를 지원합니다. 맥에서 서버를 실행하고, 같은 [Tailscale](https://tailscale.com) 네트워크의 기기에서 접속합니다.
 
 <p align="center">
   <img src="docs/phone-home.png" width="260" alt="제어 탭">

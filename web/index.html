@@ -6,12 +6,12 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Mac mini">
+<meta name="apple-mobile-web-app-title" content="My Cockpit">
 <meta name="theme-color" content="#1b2440">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="icon" href="/icon-512.png">
-<title>Mac mini</title>
+<title>My Cockpit</title>
 <style>
   :root {
     /* 타일은 배경 흐림(backdrop-filter) 없이 반투명 색만 쓴다. 타일마다 흐림을 걸면 스크롤할 때마다
@@ -318,7 +318,7 @@
 
 <main>
 <section id="page-home">
-  <h1>Mac mini</h1>
+  <h1>My Cockpit</h1>
   <div class="chips">
     <div class="chip" id="chip-sound-box"><svg><use id="chip-sound-icon" href="#i-speaker"/></svg><div><span id="chip-sound">–</span><small>사운드</small></div></div>
     <button class="chip" id="chip-handoff" aria-label="Spotify 핸드오프"><svg><use href="#i-note"/></svg><div><span id="chip-handoff-name">맥으로</span><small>핸드오프</small></div></button>
@@ -929,8 +929,8 @@ function isLocked() { return document.documentElement.classList.contains("locked
   const register = async () => {
     const made = await navigator.credentials.create({ publicKey: {
       challenge: random(32),
-      rp: { name: "Mac mini 대시보드", id: location.hostname },
-      user: { id: random(16), name: "mac-control", displayName: "Mac mini 잠금" },
+      rp: { name: "My Cockpit", id: location.hostname },
+      user: { id: random(16), name: "my-cockpit", displayName: "My Cockpit 잠금" },
       pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
       authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
       attestation: "none", timeout: 60000,

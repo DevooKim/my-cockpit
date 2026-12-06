@@ -1,6 +1,6 @@
 {
-  "name": "Mac mini",
-  "short_name": "Mac mini",
+  "name": "My Cockpit",
+  "short_name": "My Cockpit",
   "id": "/",
   "start_url": "/",
   "scope": "/",
