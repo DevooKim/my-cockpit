@@ -185,6 +185,9 @@
   .corner svg { width: 20px; height: 20px; }
   .corner:active { transform: scale(.94); }
   .corner[hidden] { display: none; }
+  .corner { transition: opacity .2s; }
+  /* 페이지를 아래로 내리면 내용 위에 겹쳐 뜨지 않게 숨기고, 맨 위로 돌아오면 다시 보인다. */
+  html.scrolled .corner { opacity: 0; pointer-events: none; }
   /* 전체 화면 버튼이 있으면 그것이 맨 끝에 오고, 잠그기 버튼은 그 왼쪽으로 한 칸 옮긴다. */
   html.can-fullscreen #lock-button { right: calc(var(--edge) + var(--size) + 10px); }
   /* 잠금 화면: 화면 전체를 검게 덮는다 (OLED에서는 사실상 꺼진 화면). */
@@ -896,6 +899,12 @@ $("chip-handoff").onclick = async () => {
     if (justDragged || dragging) { e.preventDefault(); e.stopPropagation(); }
   }, true);
 }
+
+// 오른쪽 위 버튼들은 페이지 맨 위에 있을 때만 보인다 (넓은 화면은 페이지가 스크롤되지 않아 항상 보인다).
+addEventListener("scroll", () => {
+  const scrolled = scrollY > 24;
+  if (scrolled !== document.documentElement.classList.contains("scrolled")) document.documentElement.classList.toggle("scrolled", scrolled);
+}, { passive: true });
 
 // ---------- 잠금 화면 ----------
 // 오른쪽 위 버튼으로 잠그고, Face ID·Touch ID(패스키)로 푼다. 잠긴 상태는 이 기기에 기억되어 새로 열어도 유지된다.
