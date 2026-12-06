@@ -640,8 +640,39 @@ def media_command(body):
     raise HandoffError("지금은 이 앱을 조작할 수 없습니다. macOS가 다른 앱을 재생 대상으로 잡고 있습니다.")
 
 
+# ---------- KVM 스위치 ----------
+# KVM 스위치가 이 맥 쪽에 있으면 키보드·마우스가 USB 장치로 보이고, 다른 기기 쪽으로 넘기면 사라진다.
+# 그 유무로 스위치가 어디에 가 있는지 짐작한다.
+
+def kvm_state():
+    """KVM 스위치가 이 맥에 연결돼 있는지. 판단할 수 없으면 here가 None이다.
+
+    기본은 USB 키보드·마우스가 하나라도 보이면 '이 맥'으로 본다. 맥에 늘 꽂혀 있는 키보드가 따로 있으면
+    설정 파일의 kvm_devices에 스위치를 따라다니는 장치 이름을 적는다: {"kvm_devices": ["QK65 Hotswap"]}
+    다른 기기의 이름은 kvm_other_name으로 정한다 (기본 "다른 기기").
+    """
+    cfg = _read(CONFIG_FILE)
+    other = cfg.get("kvm_other_name") or "다른 기기"
+    try:
+        out = subprocess.run(["hidutil", "list"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return {"here": None, "other": other, "devices": []}
+    inputs, everything = set(), set()
+    for line in out.partition("Devices:")[2].splitlines()[1:]:
+        parts = line.split(None, 8)
+        if len(parts) < 9 or parts[6] != "USB":
+            continue
+        product = parts[8].rsplit(None, 2)[0].strip()
+        everything.add(product)
+        if parts[3] == "1" and parts[4] in ("2", "6"):   # 일반 데스크톱 장치의 마우스(2)·키보드(6)
+            inputs.add(product)
+    wanted = cfg.get("kvm_devices")
+    found = sorted(everything & set(wanted)) if wanted else sorted(inputs)
+    return {"here": bool(found), "other": other, "devices": found}
+
+
 def full_state():
-    state = {"system": system_state(), "media": media_state(), "version": web_version()}
+    state = {"system": system_state(), "media": media_state(), "version": web_version(), "kvm": kvm_state()}
     try:
         state["spotify"] = spotify_state()
     except HandoffError as e:
@@ -669,6 +700,7 @@ VCP_POWER = "0xD6"          # 1 켜짐, 4 대기, 5 꺼짐
 POWER_ON, POWER_OFF = 1, 5
 # 입력 포트 번호(VCP 0x60)의 표준 이름. 모니터마다 다르게 쓰는 번호는 설정 파일의
 # display_inputs로 고친다: {"모니터 이름": {"16": "USB-C", "1": null}}  (null이면 숨김)
+# 모니터 이름에 false를 주면 그 모니터는 조작할 수 없는 것으로 표시한다.
 INPUT_NAMES = {
     0x01: "VGA 1", 0x02: "VGA 2", 0x03: "DVI 1", 0x04: "DVI 2",
     0x0F: "DisplayPort 1", 0x10: "DisplayPort 2", 0x11: "HDMI 1", 0x12: "HDMI 2", 0x13: "HDMI 3",
@@ -735,6 +767,10 @@ def _supported_inputs(uuid):
 
 def _describe_display(info, overrides):
     uuid, name = info["UUID"], info.get("name") or "디스플레이"
+    if overrides.get(name) is False:
+        # 명령을 받는 척만 하고 실제로는 반응하지 않는 모니터. 설정에서 false로 적어 두면 조작 타일을 내지 않는다.
+        return {"id": uuid, "name": name, "main": _betterdisplay("get", f"-UUID={uuid}", "-main") == "on",
+                "ddc": False, "unsupported": True, "input": None, "stale": False, "inputs": [], "power": None}
     names = dict(INPUT_NAMES)
     for value, label in (overrides.get(name) or {}).items():
         names[int(value)] = label

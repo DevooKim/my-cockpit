@@ -23,9 +23,11 @@
     --radius: 22px;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html { height: 100%; background: #141a2e; }
+  /* iOS 홈 화면 앱은 문서가 화면보다 길지 않으면(스크롤할 게 없으면) 페이지 높이를 상태 막대만큼 줄여
+     버려서, 아래에 띠가 생기고 하단 메뉴가 그만큼 올라가 보인다. 문서를 항상 그만큼 더 길게 잡아 막는다. */
+  html { min-height: calc(100% + env(safe-area-inset-top)); background: #141a2e; }
   body {
-    margin: 0; min-height: 100%;
+    margin: 0; min-height: 100vh;
     font: 15px/1.3 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Apple SD Gothic Neo", sans-serif;
     color: var(--ink);
     -webkit-user-select: none; user-select: none;
@@ -49,15 +51,22 @@
   h1 { font-size: 34px; font-weight: 700; letter-spacing: -.5px; margin: 6px 4px 12px; }
   h2 { font-size: 20px; font-weight: 700; letter-spacing: -.2px; margin: 26px 4px 10px; }
 
-  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 2px; }
+  /* 배지는 한 줄로만 둔다. 그래도 넘치면 줄을 바꾸지 않고 옆으로 밀어 본다. */
+  .chips {
+    display: flex; gap: 6px; margin: 0 -16px; padding: 0 18px;
+    overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .chips::-webkit-scrollbar { display: none; }
   .chip {
-    display: flex; align-items: center; gap: 7px;
-    padding: 7px 12px 7px 9px; border-radius: 999px;
+    flex: none; display: flex; align-items: center; gap: 5px; white-space: nowrap;
+    padding: 7px 11px 7px 9px; border-radius: 999px;
     background: var(--tile); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6);
     font-size: 13px; font-weight: 600;
   }
   .chip[hidden] { display: none; }
-  .chip svg { width: 18px; height: 18px; }
+  .chip { -webkit-touch-callout: none; transition: transform .15s, opacity .15s, box-shadow .15s; }
+  .chip.dragging { transform: scale(1.08); opacity: .85; box-shadow: 0 10px 28px rgba(0, 0, 0, .45); }
+  .chip svg { width: 17px; height: 17px; }
   .chip small { display: block; font-size: 11px; font-weight: 500; color: var(--ink-2); }
 
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -144,9 +153,8 @@
   #tabs {
     position: fixed; z-index: 5; left: 0; right: 0; bottom: 0;
     display: flex; justify-content: center; gap: 8px;
-    /* 높이를 고정한다. env(safe-area-inset-bottom)은 iOS에서 페이지를 불러오거나 화면이 바뀌는 동안
-       값이 달라져 막대가 출렁이므로 쓰지 않고, 홈 화면 앱일 때만 홈 막대만큼의 여백을 고정값으로 둔다. */
-    padding: 6px 16px 6px;
+    /* 메뉴 자체는 55px. 홈 막대가 있는 기기에서는 그 자리만큼(최대 20px) 아래를 더 띄운다. */
+    padding: 6px 16px calc(6px + min(env(safe-area-inset-bottom), 20px));
     background: rgba(20, 26, 46, .82); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6);
     border-top: 1px solid rgba(255, 255, 255, .08);
   }
@@ -157,8 +165,63 @@
   }
   #tabs a[aria-current="page"] { color: var(--ink); }
   #tabs svg { width: 22px; height: 22px; }
-  @media (display-mode: standalone) { #tabs { padding-bottom: 20px; } }
   section[hidden] { display: none; }
+  /* 잠그기 버튼: 어느 탭에서든 오른쪽 위 끝에 있다. */
+  #lock-button {
+    position: fixed; z-index: 7; top: calc(env(safe-area-inset-top) + 16px); right: 16px;
+    width: 40px; height: 40px; border: 0; border-radius: 50%; cursor: pointer;
+    display: grid; place-items: center; color: var(--ink);
+    background: var(--tile); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6);
+  }
+  #lock-button svg { width: 20px; height: 20px; }
+  #lock-button:active { transform: scale(.94); }
+  /* 잠금 화면: 화면 전체를 검게 덮는다 (OLED에서는 사실상 꺼진 화면). */
+  #lock {
+    position: fixed; z-index: 100; inset: 0; background: #000; color: rgba(255, 255, 255, .55);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  }
+  #lock[hidden] { display: none; }
+  #lock > svg { width: 34px; height: 34px; }
+  .lock-title { font-size: 17px; font-weight: 600; }
+  #unlock {
+    margin-top: 10px; border: 0; border-radius: 999px; padding: 12px 22px; cursor: pointer;
+    font: inherit; font-weight: 600; color: rgba(255, 255, 255, .8); background: rgba(255, 255, 255, .12);
+  }
+  .lock-note { min-height: 18px; font-size: 13px; }
+  html.locked { background: #000; }
+  html.locked body { overflow: hidden; }
+  /* 넓은 화면(아이패드 세로·가로, 데스크톱): 좌우 두 단으로 펴고, 단마다 따로 스크롤한다.
+     페이지 전체는 고정해 두고(제목·배지·메뉴는 제자리) 단 안쪽만 움직인다. */
+  @media (min-width: 700px) {
+    main {
+      position: fixed; left: 0; right: 0; top: 0; max-width: 1088px;
+      bottom: calc(55px + min(env(safe-area-inset-bottom), 20px));
+      padding: calc(env(safe-area-inset-top) + 18px) 24px 0;
+    }
+    section { position: absolute; left: 24px; right: 24px; top: calc(env(safe-area-inset-top) + 18px); bottom: 0; display: flex; flex-direction: column; }
+    h1 { flex: none; }
+    .chips { flex: none; margin: 0 -24px; padding: 0 26px; gap: 10px; }
+    .chip { gap: 9px; padding: 10px 18px 10px 14px; font-size: 16px; }
+    .chip svg { width: 22px; height: 22px; }
+    .chip small { font-size: 13px; }
+    /* 단은 가로로 나란히 놓고 높이는 남은 공간에 맞춰 늘린다(stretch). Safari는 격자의 1fr 행을
+       남은 높이로 제한하지 않아 단이 내용만큼 길어지고 스크롤이 생기지 않으므로 격자를 쓰지 않는다. */
+    .cols, #display-list {
+      flex: 1 1 0; min-height: 0; height: 0; margin-top: 8px;
+      display: flex; align-items: stretch; gap: 24px;
+    }
+    .col, .display {
+      flex: 1 1 0; min-width: 0; min-height: 0; max-height: 100%;
+      overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+      scrollbar-width: none; padding-bottom: 28px;
+    }
+    .col::-webkit-scrollbar, .display::-webkit-scrollbar { display: none; }
+    .col > h2:first-child, .col > div:first-child > h2, .display > h2 { margin-top: 12px; }
+    #page-settings { overflow-y: auto; }
+    #page-settings .grid, #page-settings .note { max-width: 520px; }
+    #tabs a { max-width: 160px; }
+    #lock-button { right: 24px; top: calc(env(safe-area-inset-top) + 22px); width: 46px; height: 46px; }
+  }
   .tile.confirm { background: rgba(255, 69, 58, .85); }
   .tile.confirm .status { color: rgba(255, 255, 255, .85); }
   .caption { grid-column: 1 / -1; margin: 8px 4px -2px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
@@ -212,6 +275,11 @@
     <symbol id="i-next" viewBox="0 0 24 24"><path fill="currentColor" d="M3 6.200v11.600a1 1 0 0 0 1.550.83L12 13.700v4.100a1 1 0 0 0 1.550.83l8-5.800a1 1 0 0 0 0-1.660l-8-5.800A1 1 0 0 0 12 6.200v4.100L4.550 5.370A1 1 0 0 0 3 6.200Z"/></symbol>
     <symbol id="i-prev" viewBox="0 0 24 24"><path fill="currentColor" d="M21 6.200v11.600a1 1 0 0 1-1.550.83L12 13.700v4.100a1 1 0 0 1-1.550.83l-8-5.800a1 1 0 0 1 0-1.660l8-5.800A1 1 0 0 1 12 6.200v4.100l7.450-4.930A1 1 0 0 1 21 6.200Z"/></symbol>
     <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="3.500" fill="none" stroke="currentColor" stroke-width="1.800"/><path fill="currentColor" d="M10 9.300v5.400a.600.600 0 0 0 .900.520l4.600-2.700a.600.600 0 0 0 0-1.040l-4.600-2.700a.600.600 0 0 0-.900.520Z"/></symbol>
+    <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.500" y="6" width="19" height="12" rx="2.500" fill="none" stroke="currentColor" stroke-width="1.800"/><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" d="M6.500 10h.010M10 10h.010M13.500 10h.010M17 10h.010M8.500 14.500h7"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.500" width="14" height="10" rx="2.500" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M8.300 10.500V7.700a3.700 3.700 0 0 1 7.400 0v2.800"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" d="M12 2.800v2.400M12 18.800v2.400M2.800 12h2.400M18.800 12h2.400M5.500 5.500l1.700 1.700M16.800 16.800l1.700 1.700M5.500 18.500l1.700-1.700M16.800 7.200l1.700-1.700"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round" d="M10.300 3.500h3.400l.500 2.300 1.700.900 2.200-.800 1.700 2.900-1.700 1.600v1.900l1.700 1.600-1.700 2.900-2.200-.800-1.700.900-.500 2.300h-3.400l-.500-2.300-1.700-.900-2.200.800-1.700-2.900 1.700-1.600v-1.900L4.200 8.800l1.700-2.900 2.200.800 1.700-.900Z"/><circle cx="12" cy="12" r="2.800" fill="none" stroke="currentColor" stroke-width="1.800"/></symbol>
     <symbol id="i-home" viewBox="0 0 24 24"><path fill="currentColor" d="M11.300 3.300a1 1 0 0 1 1.400 0l7.600 7a1 1 0 0 1 .300.740V19a2 2 0 0 1-2 2h-3.100a.500.500 0 0 1-.500-.500V16a1.500 1.500 0 0 0-1.500-1.500h-3A1.500 1.500 0 0 0 9 16v4.500a.500.500 0 0 1-.500.500H5.400a2 2 0 0 1-2-2v-7.960a1 1 0 0 1 .300-.740Z"/></symbol>
     <symbol id="i-display" viewBox="0 0 24 24"><rect x="2.500" y="4" width="19" height="12.500" rx="2.200" fill="none" stroke="currentColor" stroke-width="1.800"/><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" d="M8.500 20.500h7M12 16.500v4"/></symbol>
     <symbol id="i-port" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round" d="M3.500 8.500h17v4.200a1 1 0 0 1-.400.800l-2.300 1.700a1 1 0 0 1-.600.200H6.800a1 1 0 0 1-.600-.200l-2.300-1.700a1 1 0 0 1-.400-.800Z"/></symbol>
@@ -224,11 +292,14 @@
 <section id="page-home">
   <h1>Mac mini</h1>
   <div class="chips">
-    <div class="chip"><svg><use id="chip-sound-icon" href="#i-speaker"/></svg><div><span id="chip-sound">–</span><small>사운드</small></div></div>
+    <div class="chip" id="chip-sound-box"><svg><use id="chip-sound-icon" href="#i-speaker"/></svg><div><span id="chip-sound">–</span><small>사운드</small></div></div>
     <button class="chip" id="chip-handoff" aria-label="Spotify 핸드오프"><svg><use href="#i-note"/></svg><div><span id="chip-handoff-name">맥으로</span><small>핸드오프</small></div></button>
+    <div class="chip" id="chip-kvm" hidden><svg><use href="#i-keyboard"/></svg><div><span id="chip-kvm-name">–</span><small>KVM</small></div></div>
     <a class="chip" id="chip-youtube" hidden aria-label="YouTube 이 기기에서 이어 보기"><svg><use href="#i-video"/></svg><div><span>이어 보기</span><small>YouTube</small></div></a>
   </div>
 
+  <div class="cols">
+  <div class="col">
   <h2><button data-collapse="sound" aria-expanded="true">사운드</button></h2>
   <div class="grid" data-body="sound">
     <div class="tile slider wide" id="sys-volume" role="slider" aria-label="맥 볼륨" aria-valuemin="0" aria-valuemax="100" tabindex="0">
@@ -265,6 +336,8 @@
     </div>
   </template>
 
+  </div>
+  <div class="col">
   <h2><button data-collapse="spotify" aria-expanded="true">Spotify</button><a class="open-app" href="spotify:">앱 열기</a></h2>
   <div class="grid" data-body="spotify">
     <div class="tile now wide">
@@ -309,17 +382,44 @@
       </div>
     </div>
   </div>
+  </div>
+  </div>
 </section>
 
 <section id="page-displays" hidden>
   <h1>디스플레이</h1>
   <p class="note" id="display-note">불러오는 중…</p>
+  <div id="display-top"></div>
   <div id="display-list"></div>
 </section>
+
+<section id="page-settings" hidden>
+  <h1>설정</h1>
+  <h2>이 기기</h2>
+  <div class="grid">
+    <button class="tile wide" id="wake-lock">
+      <span class="icon"><svg><use href="#i-sun"/></svg></span>
+      <span class="label"><span class="name">화면 켜 두기</span><span class="status" id="wake-lock-status">꺼짐</span></span>
+    </button>
+    <button class="tile wide" id="fullscreen">
+      <span class="icon"><svg><use href="#i-expand"/></svg></span>
+      <span class="label"><span class="name">전체 화면</span><span class="status" id="fullscreen-status">꺼짐</span></span>
+    </button>
+  </div>
+  <p class="note">화면 켜 두기는 대시보드를 보는 동안 이 기기의 화면이 자동으로 꺼지지 않게 합니다. 전체 화면은 브라우저의 주소창과 도구 막대를 숨깁니다. 둘 다 이 기기에만 적용됩니다.</p>
+</section>
 </main>
+<button id="lock-button" aria-label="잠그기"><svg><use href="#i-lock"/></svg></button>
+<div id="lock" hidden>
+  <svg><use href="#i-lock"/></svg>
+  <div class="lock-title">잠김</div>
+  <button id="unlock">Face ID로 잠금 해제</button>
+  <div class="lock-note" id="lock-note"></div>
+</div>
 <nav id="tabs">
   <a href="#home" data-tab="home" aria-current="page"><svg><use href="#i-home"/></svg>제어</a>
   <a href="#displays" data-tab="displays"><svg><use href="#i-display"/></svg>디스플레이</a>
+  <a href="#settings" data-tab="settings"><svg><use href="#i-gear"/></svg>설정</a>
 </nav>
 <div id="toast" role="status"></div>
 <button id="update" hidden>새 버전이 있습니다 <b>새로고침</b></button>
@@ -408,6 +508,15 @@ const spVolume = slider($("sp-volume"), v =>
 
 // ---------- 화면 갱신 ----------
 let system = { volume: null, muted: false }, spotify = { active: false };
+
+// KVM 스위치가 지금 어느 기기에 가 있는지 (키보드·마우스가 이 맥에 보이는지로 판단)
+function renderKvm(kvm) {
+  const known = !!kvm && kvm.here != null;
+  $("chip-kvm").hidden = !known;
+  if (!known) return;
+  $("chip-kvm-name").textContent = kvm.here ? "맥" : kvm.other;
+  $("chip-kvm").title = kvm.here ? kvm.devices.join(", ") : "키보드·마우스가 이 맥에 보이지 않습니다";
+}
 
 function renderSystem(s, keepSlider) {
   system = s;
@@ -511,7 +620,8 @@ for (const button of document.querySelectorAll("[data-collapse]")) {
 
 // ---------- YouTube 이어 보기 ----------
 // 어느 기기에서 봤든 마지막으로 보던 영상(계정의 시청 기록)을 이 기기나 맥에서 이어 본다.
-const onPhone = /iPhone|iPad|iPod/.test(navigator.userAgent);
+// 아이패드는 자신을 맥이라고 알리므로 터치 지원 여부로 가려낸다.
+const onPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 let youtubeLast = null;
 
 function renderYoutube(last) {
@@ -561,7 +671,7 @@ $("yt-mac").onclick = async () => {
 
 let refreshing = false;
 async function refresh() {
-  if (refreshing || document.hidden) return;
+  if (refreshing || document.hidden || isLocked()) return;
   refreshing = true;
   try {
     const s = await call("/api/state");
@@ -570,6 +680,7 @@ async function refresh() {
     renderSystem(s.system);
     renderSpotify(s.spotify);
     renderMedia(s.media);
+    renderKvm(s.kvm);
   } catch (e) { toast(e.message); }
   refreshing = false;
 }
@@ -637,8 +748,190 @@ $("chip-handoff").onclick = async () => {
   try { await $("handoff").onclick(); } finally { chip.classList.remove("busy"); }
 };
 
+// ---------- 배지 순서 바꾸기 ----------
+// 배지를 길게 누르면 들리고, 그대로 끌어 다른 배지 위로 가져가면 자리가 바뀐다. 순서는 이 기기에 기억해 둔다.
+{
+  const row = document.querySelector(".chips");
+  const saved = (localStorage.getItem("chip_order") || "").split(",").map(id => id && $(id)).filter(Boolean);
+  row.append(...saved);   // 저장된 순서대로 뒤에 다시 붙인다 (새로 생긴 배지는 앞에 남는다)
+
+  let timer = null, dragging = null, origin = null, justDragged = false;
+  const begin = (chip, x, y) => {
+    origin = { x, y };
+    timer = setTimeout(() => {
+      dragging = chip;
+      chip.classList.add("dragging");
+      if (navigator.vibrate) navigator.vibrate(10);
+    }, 450);
+  };
+  const move = (x, y) => {
+    if (!dragging) {
+      // 길게 누르기 전에 손가락이 움직이면 스크롤로 보고 취소한다.
+      if (origin && Math.hypot(x - origin.x, y - origin.y) > 10) clearTimeout(timer);
+      return;
+    }
+    const hit = document.elementFromPoint(x, y);
+    const over = hit && hit.closest(".chip");
+    if (!over || over === dragging || over.parentNode !== row) return;
+    const box = over.getBoundingClientRect();
+    row.insertBefore(dragging, x < box.left + box.width / 2 ? over : over.nextSibling);
+  };
+  const end = () => {
+    clearTimeout(timer);
+    origin = null;
+    if (!dragging) return;
+    dragging.classList.remove("dragging");
+    dragging = null;
+    localStorage.setItem("chip_order", [...row.children].map(c => c.id).join(","));
+    justDragged = true;                       // 손을 뗄 때 따라오는 클릭으로 배지가 눌리지 않게 한다
+    setTimeout(() => { justDragged = false; }, 400);
+  };
+  const chipAt = event => event.target.closest && event.target.closest(".chips > .chip");
+
+  row.addEventListener("touchstart", e => { const c = chipAt(e); if (c) begin(c, e.touches[0].clientX, e.touches[0].clientY); }, { passive: true });
+  row.addEventListener("touchmove", e => {
+    if (dragging) e.preventDefault();         // 끄는 동안에는 화면이 스크롤되지 않게
+    move(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: false });
+  row.addEventListener("touchend", end);
+  row.addEventListener("touchcancel", end);
+  row.addEventListener("mousedown", e => { const c = chipAt(e); if (c && e.button === 0) begin(c, e.clientX, e.clientY); });
+  document.addEventListener("mousemove", e => { if (origin) move(e.clientX, e.clientY); });
+  document.addEventListener("mouseup", end);
+  row.addEventListener("contextmenu", e => e.preventDefault());
+  row.addEventListener("dragstart", e => e.preventDefault());
+  row.addEventListener("click", e => {
+    if (justDragged || dragging) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+}
+
+// ---------- 잠금 화면 ----------
+// 오른쪽 위 버튼으로 잠그고, Face ID·Touch ID(패스키)로 푼다. 잠긴 상태는 이 기기에 기억되어 새로 열어도 유지된다.
+// 화면을 가리는 잠금일 뿐이다: 서버는 여전히 tailnet 기기의 요청을 받으므로 접근 제어를 대신하지 않는다.
+function isLocked() { return document.documentElement.classList.contains("locked"); }
+{
+  const b64 = bytes => btoa(String.fromCharCode(...new Uint8Array(bytes)));
+  const unb64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+  const random = n => crypto.getRandomValues(new Uint8Array(n));
+  const supported = !!(window.PublicKeyCredential && navigator.credentials && isSecureContext);
+
+  const show = locked => {
+    document.documentElement.classList.toggle("locked", locked);
+    $("lock").hidden = !locked;
+    $("lock-note").textContent = "";
+    localStorage.setItem("locked", locked ? "1" : "");
+    document.dispatchEvent(new Event("lockchange"));
+    if (!locked) { refresh(); refreshDisplays(); }
+  };
+
+  // 처음 잠글 때 이 기기에 패스키를 하나 만든다. 이후에는 그 패스키로만 풀린다.
+  const register = async () => {
+    const made = await navigator.credentials.create({ publicKey: {
+      challenge: random(32),
+      rp: { name: "Mac mini 대시보드", id: location.hostname },
+      user: { id: random(16), name: "mac-control", displayName: "Mac mini 잠금" },
+      pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+      authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required", residentKey: "discouraged" },
+      attestation: "none", timeout: 60000,
+    } });
+    localStorage.setItem("lock_credential", b64(made.rawId));
+  };
+
+  $("lock-button").onclick = async () => {
+    if (!supported) return toast("이 브라우저에서는 Face ID 잠금을 쓸 수 없습니다.");
+    try {
+      if (!localStorage.getItem("lock_credential")) await register();
+      show(true);
+    } catch (e) {
+      toast("잠금을 설정하지 못했습니다.");
+    }
+  };
+
+  $("unlock").onclick = async () => {
+    $("lock-note").textContent = "";
+    try {
+      await navigator.credentials.get({ publicKey: {
+        challenge: random(32), rpId: location.hostname, userVerification: "required", timeout: 60000,
+        allowCredentials: [{ type: "public-key", id: unb64(localStorage.getItem("lock_credential") || "") }],
+      } });
+      show(false);
+    } catch (e) {
+      $("lock-note").textContent = "확인하지 못했습니다. 다시 시도하세요.";
+    }
+  };
+
+  if (localStorage.getItem("locked") === "1" && localStorage.getItem("lock_credential")) {
+    document.documentElement.classList.add("locked");
+    $("lock").hidden = false;
+  }
+}
+
+// ---------- 설정: 화면 켜 두기 ----------
+// 켜 두면 대시보드가 보이는 동안 이 기기의 화면이 자동으로 꺼지지 않는다 (Screen Wake Lock).
+// 잠금은 페이지가 가려지면 풀리므로, 다시 보일 때마다 새로 건다.
+{
+  const supported = "wakeLock" in navigator;
+  let wanted = localStorage.getItem("wake_lock") === "1", lock = null, failed = "";
+  const draw = () => {
+    $("wake-lock").classList.toggle("on", wanted && !!lock);
+    $("wake-lock").classList.toggle("disabled", !supported);
+    $("wake-lock-status").textContent =
+      !supported ? "이 브라우저에서는 지원하지 않습니다" : !wanted ? "꺼짐" : lock ? "켜짐" : failed || "켜는 중…";
+  };
+  const apply = async () => {
+    if (!supported) return draw();
+    if (!wanted || isLocked()) {   // 잠금 화면에서는 기기 화면이 꺼질 수 있게 풀어 둔다
+      if (lock) { const old = lock; lock = null; await old.release().catch(() => {}); }
+      return draw();
+    }
+    if (lock || document.hidden) return draw();
+    try {
+      const acquired = await navigator.wakeLock.request("screen");
+      lock = acquired; failed = "";
+      acquired.addEventListener("release", () => { if (lock === acquired) lock = null; draw(); });
+    } catch (e) {
+      failed = "켜지 못했습니다 (저전력 모드에서는 안 될 수 있습니다)";
+    }
+    draw();
+  };
+  $("wake-lock").onclick = () => {
+    wanted = !wanted;
+    localStorage.setItem("wake_lock", wanted ? "1" : "");
+    apply();
+  };
+  document.addEventListener("visibilitychange", apply);
+  document.addEventListener("lockchange", apply);
+  apply();
+}
+
+// ---------- 설정: 전체 화면 ----------
+// 브라우저의 전체 화면 기능을 쓴다. 누를 때마다 켜고 끄며, 브라우저가 스스로 풀면(쓸어내리기 등) 상태가 따라간다.
+// 페이지를 새로 불러오면 풀린다 (브라우저가 사용자의 누름 없이는 전체 화면을 허락하지 않는다).
+{
+  const root = document.documentElement;
+  const enter = root.requestFullscreen || root.webkitRequestFullscreen;
+  const leave = document.exitFullscreen || document.webkitExitFullscreen;
+  const active = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+  const draw = () => {
+    $("fullscreen").classList.toggle("on", active());
+    $("fullscreen").classList.toggle("disabled", !enter);
+    $("fullscreen-status").textContent = !enter
+      ? (standalone ? "홈 화면 앱은 이미 전체 화면입니다" : "이 브라우저에서는 지원하지 않습니다")
+      : active() ? "켜짐" : "꺼짐";
+  };
+  $("fullscreen").onclick = async () => {
+    try { await (active() ? leave.call(document) : enter.call(root)); }
+    catch (e) { toast("전체 화면으로 바꾸지 못했습니다."); }
+    draw();
+  };
+  document.addEventListener("fullscreenchange", draw);
+  document.addEventListener("webkitfullscreenchange", draw);
+  draw();
+}
+
 // ---------- 탭 ----------
-const TABS = ["home", "displays"];
+const TABS = ["home", "displays", "settings"];
 let tab = "home";
 function showTab(name) {
   tab = TABS.includes(name) ? name : "home";
@@ -683,6 +976,7 @@ function renderDisplays(list, screenOn) {
   displaysShown = snapshot;
   const root = $("display-list");
   root.replaceChildren();
+  $("display-top").replaceChildren();
   $("display-note").hidden = list.length > 0;
   $("display-note").textContent = "연결된 디스플레이가 없습니다.";
   if (asleep && list.length) {
@@ -691,7 +985,7 @@ function renderDisplays(list, screenOn) {
     const wake = makeTile("button", "i-moon", "화면이 꺼져 있습니다", "눌러서 켜기 · 꺼진 동안에는 상태를 읽지 못합니다", "wide");
     wake.onclick = () => displayAction(wake, "/api/display/wake", {}, "화면을 켰습니다.");
     grid.append(wake);
-    root.append(grid);
+    $("display-top").append(grid);
   }
   for (const d of list) {
     // 제목을 누르면 그 모니터의 타일이 접힌다. 접은 상태는 이 기기에 기억해 둔다.
@@ -714,9 +1008,14 @@ function renderDisplays(list, screenOn) {
     };
     toggle.onclick = () => setCollapsed(!grid.hidden);
     setCollapsed(localStorage.getItem(key) === "1");
-    root.append(title, grid);
+    const box = document.createElement("div");
+    box.className = "display";
+    box.append(title, grid);
+    root.append(box);
     if (!d.ddc) {
-      grid.append(makeTile("div", "i-display", "응답 없음", "화면이 꺼져 있거나 입력·전원 제어를 지원하지 않습니다", "wide"));
+      grid.append(d.unsupported
+        ? makeTile("div", "i-display", "조작할 수 없음", "원격 명령에 반응하지 않는 모니터입니다", "wide")
+        : makeTile("div", "i-display", "응답 없음", "화면이 꺼져 있거나 입력·전원 제어를 지원하지 않습니다", "wide"));
       continue;
     }
     const current = d.inputs.find(i => i.current);
@@ -764,7 +1063,7 @@ function renderDisplays(list, screenOn) {
 
 let displaysBusy = false;
 async function refreshDisplays() {
-  if (displaysBusy || document.hidden || tab !== "displays") return;
+  if (displaysBusy || document.hidden || isLocked() || tab !== "displays") return;
   displaysBusy = true;
   try { const r = await call("/api/displays"); renderDisplays(r.displays, r.screen_on); }
   catch (e) {
