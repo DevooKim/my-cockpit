@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Mac mini">
@@ -13,7 +14,9 @@
 <title>Mac mini</title>
 <style>
   :root {
-    --tile: rgba(28, 30, 38, .52);
+    /* 타일은 배경 흐림(backdrop-filter) 없이 반투명 색만 쓴다. 타일마다 흐림을 걸면 스크롤할 때마다
+       기기가 화면을 다시 흐려야 해서 가장 무거운 작업이 된다. 뒤 배경이 이미 번진 색이라 차이도 거의 없다. */
+    --tile: rgba(26, 28, 40, .55);
     --tile-on: rgba(255, 255, 255, .94);
     --ink: #fff;
     --ink-2: rgba(255, 255, 255, .62);
@@ -38,6 +41,7 @@
      그래서 배경이 아래로 갈수록 그 색(#141a2e)으로 스며들게 해서 경계가 생기지 않게 한다. */
   body::before {
     content: ""; position: fixed; inset: 0; z-index: -1;
+    transform: translateZ(0);   /* 배경을 한 번만 그려 두고 스크롤 때 다시 그리지 않게 한다 */
     background:
       linear-gradient(to bottom, transparent 62%, #141a2e 94%),
       radial-gradient(90% 60% at 12% 8%, #4a6fd6 0%, transparent 62%),
@@ -60,7 +64,7 @@
   .chip {
     flex: none; display: flex; align-items: center; gap: 5px; white-space: nowrap;
     padding: 7px 11px 7px 9px; border-radius: 999px;
-    background: var(--tile); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6);
+    background: var(--tile);
     font-size: 13px; font-weight: 600;
   }
   .chip[hidden] { display: none; }
@@ -78,7 +82,7 @@
     display: flex; align-items: center; gap: 11px;
     border: 0; border-radius: var(--radius); text-align: left;
     font: inherit; color: var(--ink);
-    background: var(--tile); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6);
+    background: var(--tile);
     transition: background .2s, color .2s, transform .12s;
   }
   button.tile { cursor: pointer; }
@@ -115,7 +119,7 @@
   .now { align-items: stretch; flex-direction: column; gap: 14px; padding: 14px; }
   .track { display: flex; align-items: center; gap: 12px; min-width: 0; }
   .progress .bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.18); overflow: hidden; }
-  .progress .played { height: 100%; width: 0; border-radius: 2px; background: #fff; }
+  .progress .played { height: 100%; width: 100%; border-radius: 2px; background: #fff; transform: scaleX(0); transform-origin: left; }
   .progress .times {
     display: flex; justify-content: space-between; margin-top: 6px;
     font-size: 12px; font-variant-numeric: tabular-nums; color: var(--ink-2);
@@ -166,15 +170,23 @@
   #tabs a[aria-current="page"] { color: var(--ink); }
   #tabs svg { width: 22px; height: 22px; }
   section[hidden] { display: none; }
+  /* 저전력 모드: 전환 효과와 남은 배경 흐림을 모두 끈다. */
+  html.low-power *, html.low-power *::before { transition: none !important; animation: none !important; }
+  html.low-power #tabs { backdrop-filter: none; -webkit-backdrop-filter: none; background: #161c30; }
+  html.low-power #toast { backdrop-filter: none; -webkit-backdrop-filter: none; background: #18181c; }
   /* 잠그기 버튼: 어느 탭에서든 오른쪽 위 끝에 있다. */
-  #lock-button {
-    position: fixed; z-index: 7; top: calc(env(safe-area-inset-top) + 16px); right: 16px;
-    width: 40px; height: 40px; border: 0; border-radius: 50%; cursor: pointer;
+  .corner {
+    --size: 40px; --edge: 16px;
+    position: fixed; z-index: 7; top: calc(env(safe-area-inset-top) + 16px); right: var(--edge);
+    width: var(--size); height: var(--size); border: 0; border-radius: 50%; cursor: pointer;
     display: grid; place-items: center; color: var(--ink);
-    background: var(--tile); backdrop-filter: blur(30px) saturate(1.6); -webkit-backdrop-filter: blur(30px) saturate(1.6);
+    background: var(--tile);
   }
-  #lock-button svg { width: 20px; height: 20px; }
-  #lock-button:active { transform: scale(.94); }
+  .corner svg { width: 20px; height: 20px; }
+  .corner:active { transform: scale(.94); }
+  .corner[hidden] { display: none; }
+  /* 전체 화면 버튼이 있으면 그것이 맨 끝에 오고, 잠그기 버튼은 그 왼쪽으로 한 칸 옮긴다. */
+  html.can-fullscreen #lock-button { right: calc(var(--edge) + var(--size) + 10px); }
   /* 잠금 화면: 화면 전체를 검게 덮는다 (OLED에서는 사실상 꺼진 화면). */
   #lock {
     position: fixed; z-index: 100; inset: 0; background: #000; color: rgba(255, 255, 255, .55);
@@ -220,7 +232,17 @@
     #page-settings { overflow-y: auto; }
     #page-settings .grid, #page-settings .note { max-width: 520px; }
     #tabs a { max-width: 160px; }
-    #lock-button { right: 24px; top: calc(env(safe-area-inset-top) + 22px); width: 46px; height: 46px; }
+  }
+  /* 단이 충분히 넓으면(가로로 둔 태블릿 등) 재생 카드를 한 줄로: 왼쪽에 곡 정보, 오른쪽에 조작 버튼. */
+  @media (min-width: 900px) {
+    .now { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px 18px; }
+    .now > .track { grid-area: 1 / 1; }
+    .now > .transport { grid-area: 1 / 2; gap: 14px; }
+    .now > .progress { grid-area: 2 / 1 / 3 / 3; }
+    .now > .actions { grid-column: 1 / -1; }
+  }
+  @media (min-width: 700px) {
+    .corner { --size: 46px; --edge: 24px; top: calc(env(safe-area-inset-top) + 22px); }
   }
   .tile.confirm { background: rgba(255, 69, 58, .85); }
   .tile.confirm .status { color: rgba(255, 255, 255, .85); }
@@ -276,8 +298,11 @@
     <symbol id="i-prev" viewBox="0 0 24 24"><path fill="currentColor" d="M21 6.200v11.600a1 1 0 0 1-1.550.83L12 13.700v4.100a1 1 0 0 1-1.550.83l-8-5.800a1 1 0 0 1 0-1.660l8-5.800A1 1 0 0 1 12 6.200v4.100l7.450-4.930A1 1 0 0 1 21 6.200Z"/></symbol>
     <symbol id="i-video" viewBox="0 0 24 24"><rect x="2.500" y="5" width="19" height="14" rx="3.500" fill="none" stroke="currentColor" stroke-width="1.800"/><path fill="currentColor" d="M10 9.300v5.400a.600.600 0 0 0 .900.520l4.600-2.700a.600.600 0 0 0 0-1.040l-4.600-2.700a.600.600 0 0 0-.900.520Z"/></symbol>
     <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.500" y="6" width="19" height="12" rx="2.500" fill="none" stroke="currentColor" stroke-width="1.800"/><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" d="M6.500 10h.010M10 10h.010M13.500 10h.010M17 10h.010M8.500 14.500h7"/></symbol>
+    <symbol id="i-shrink" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol>
     <symbol id="i-expand" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
     <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.500" width="14" height="10" rx="2.500" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M8.300 10.500V7.700a3.700 3.700 0 0 1 7.400 0v2.800"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path fill="currentColor" d="M13.400 2.600 5.300 13.200a.700.700 0 0 0 .560 1.120h4.640l-1.100 6.700a.500.500 0 0 0 .900.380l8.100-10.600a.700.700 0 0 0-.560-1.120H13.200l1.100-6.700a.500.500 0 0 0-.900-.380Z"/></symbol>
+    <symbol id="i-leaf" viewBox="0 0 24 24"><path fill="currentColor" d="M19.800 4.200c.300 6.900-1.600 11.200-5.500 13-2.300 1.100-4.800.800-6.500-.300L6 19.600a1 1 0 0 1-1.500-1.300l2-2.300C5.200 14 5.100 11.100 6.900 8.800 9.300 5.700 13.700 4.300 19.800 4.200ZM9.200 14.700c2.400-3.300 5-5.300 7.900-6.300-3.500.300-6.300 1.900-8.400 4.900Z"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round" d="M12 2.800v2.400M12 18.800v2.400M2.800 12h2.400M18.800 12h2.400M5.500 5.500l1.700 1.700M16.800 16.800l1.700 1.700M5.500 18.500l1.700-1.700M16.800 7.200l1.700-1.700"/></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round" d="M10.300 3.500h3.400l.500 2.300 1.700.900 2.200-.800 1.700 2.900-1.700 1.600v1.900l1.700 1.600-1.700 2.900-2.200-.800-1.700.900-.500 2.300h-3.400l-.500-2.300-1.700-.900-2.200.800-1.700-2.900 1.700-1.600v-1.900L4.200 8.800l1.700-2.900 2.200.800 1.700-.900Z"/><circle cx="12" cy="12" r="2.800" fill="none" stroke="currentColor" stroke-width="1.800"/></symbol>
     <symbol id="i-home" viewBox="0 0 24 24"><path fill="currentColor" d="M11.300 3.300a1 1 0 0 1 1.400 0l7.600 7a1 1 0 0 1 .300.740V19a2 2 0 0 1-2 2h-3.100a.500.500 0 0 1-.500-.500V16a1.500 1.500 0 0 0-1.500-1.500h-3A1.500 1.500 0 0 0 9 16v4.500a.500.500 0 0 1-.500.500H5.400a2 2 0 0 1-2-2v-7.960a1 1 0 0 1 .300-.740Z"/></symbol>
@@ -395,6 +420,18 @@
 
 <section id="page-settings" hidden>
   <h1>설정</h1>
+  <h2>성능</h2>
+  <div class="grid">
+    <button class="tile" id="mode-normal" data-mode="normal">
+      <span class="icon"><svg><use href="#i-bolt"/></svg></span>
+      <span class="label"><span class="name">기본</span><span class="status">5초마다 갱신</span></span>
+    </button>
+    <button class="tile" id="mode-low" data-mode="low">
+      <span class="icon"><svg><use href="#i-leaf"/></svg></span>
+      <span class="label"><span class="name">저전력</span><span class="status">15초마다 갱신</span></span>
+    </button>
+  </div>
+  <p class="note">저전력은 맥 상태를 드물게 가져오고 화면 효과를 꺼서 이 기기의 배터리와 발열을 줄입니다. 화면을 만지면 그때 바로 갱신합니다.</p>
   <h2>이 기기</h2>
   <div class="grid">
     <button class="tile wide" id="wake-lock">
@@ -409,7 +446,8 @@
   <p class="note">화면 켜 두기는 대시보드를 보는 동안 이 기기의 화면이 자동으로 꺼지지 않게 합니다. 전체 화면은 브라우저의 주소창과 도구 막대를 숨깁니다. 둘 다 이 기기에만 적용됩니다.</p>
 </section>
 </main>
-<button id="lock-button" aria-label="잠그기"><svg><use href="#i-lock"/></svg></button>
+<button id="lock-button" class="corner" aria-label="잠그기"><svg><use href="#i-lock"/></svg></button>
+<button id="fs-button" class="corner" aria-label="전체 화면" hidden><svg><use id="fs-icon" href="#i-expand"/></svg></button>
 <div id="lock" hidden>
   <svg><use href="#i-lock"/></svg>
   <div class="lock-title">잠김</div>
@@ -430,6 +468,12 @@ const $ = id => document.getElementById(id);
 // 예전 단축어가 붙여 보내던 #t=... 조각은 더 이상 쓰지 않는다.
 if (location.hash) history.replaceState(null, "", location.pathname);
 
+// 안드로이드의 "앱 설치" 조건을 채우는 빈 서비스 워커 (아무것도 보관하지 않는다).
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
+
+// 성능 모드(설정 탭에서 고른다). 저전력에서는 조회를 드물게 하고 움직임·흐림 효과를 끈다.
+let lowPower = localStorage.getItem("power_mode") === "low";
+document.documentElement.classList.toggle("low-power", lowPower);
 const WEB_VERSION = "__WEB_VERSION__";   // 서버가 페이지를 내려줄 때 판 번호로 바꿔 넣는다
 $("update").onclick = () => location.reload();
 let toastTimer;
@@ -510,7 +554,11 @@ const spVolume = slider($("sp-volume"), v =>
 let system = { volume: null, muted: false }, spotify = { active: false };
 
 // KVM 스위치가 지금 어느 기기에 가 있는지 (키보드·마우스가 이 맥에 보이는지로 판단)
+let kvmShown = "";
 function renderKvm(kvm) {
+  const snapshot = JSON.stringify(kvm);
+  if (snapshot === kvmShown) return;
+  kvmShown = snapshot;
   const known = !!kvm && kvm.here != null;
   $("chip-kvm").hidden = !known;
   if (!known) return;
@@ -534,24 +582,39 @@ function renderSystem(s, keepSlider) {
   $("chip-sound").textContent = s.muted ? "음소거" : s.volume == null ? "조절 불가" : s.volume + "%";
 }
 
-// 재생 위치. 서버 값은 3초마다 오므로, 그 사이에는 재생 중일 때 흐른 시간을 더해 그린다.
+// 재생 위치. 서버 값은 몇 초마다 오므로, 그 사이에는 재생 중일 때 흐른 시간을 더해 그린다.
 const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 let progressAt = 0;
+let progressText = "";
 function drawProgress() {
   const p = spotify, show = !!(p.active && p.duration);
-  $("sp-progress").hidden = !show;
+  if ($("sp-progress").hidden === show) $("sp-progress").hidden = !show;
   if (!show) return;
   const now = Math.min(p.duration, p.progress + (p.playing ? (Date.now() - progressAt) / 1000 : 0));
-  $("sp-played").style.width = (now / p.duration * 100) + "%";
+  // 폭 대신 transform으로 그려 배치 계산 없이 합성만 하게 하고, 글자는 바뀔 때만 쓴다.
+  $("sp-played").style.transform = `scaleX(${(now / p.duration).toFixed(4)})`;
+  const text = clock(now) + "/" + clock(p.duration);
+  if (text === progressText) return;
+  progressText = text;
   $("sp-elapsed").textContent = clock(now);
   $("sp-duration").textContent = clock(p.duration);
 }
-setInterval(drawProgress, 500);
-
-function renderSpotify(p) {
-  spotify = p;
-  progressAt = Date.now();
+// 1초마다, 막대가 실제로 보이고 움직일 때만 그린다.
+setInterval(() => {
+  if (lowPower || document.hidden || isLocked() || tab !== "home" || !spotify.playing) return;   // 저전력에서는 조회 때만 그린다
   drawProgress();
+}, 1000);
+
+let spotifyShown = "";
+function renderSpotify(p) {
+  const again = p === spotify;   // 같은 상태로 다시 부른 것: 버튼이 임시로 바꾼 문구를 되돌리려는 호출
+  spotify = p;
+  if (!again) progressAt = Date.now();
+  drawProgress();
+  // 재생 위치만 다른 경우에는 나머지를 다시 그리지 않는다.
+  const snapshot = JSON.stringify(p, (key, value) => (key === "progress" ? undefined : value));
+  if (!again && snapshot === spotifyShown) return;
+  spotifyShown = snapshot;
   $("title").textContent = p.active ? (p.title || "알 수 없는 항목") : "재생 중인 항목 없음";
   $("artist").textContent = p.active ? (p.artist || " ") : (p.error || "핸드오프로 맥에서 이어서 재생하세요");
   $("device").textContent = p.active && p.device ? p.device + "에서 재생" : " ";
@@ -621,6 +684,7 @@ for (const button of document.querySelectorAll("[data-collapse]")) {
 // ---------- YouTube 이어 보기 ----------
 // 어느 기기에서 봤든 마지막으로 보던 영상(계정의 시청 기록)을 이 기기나 맥에서 이어 본다.
 // 아이패드는 자신을 맥이라고 알리므로 터치 지원 여부로 가려낸다.
+const isIPhone = /iPhone|iPod/.test(navigator.userAgent);   // 이 기기가 바로 그 "아이폰"인지
 const onPhone = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 let youtubeLast = null;
 
@@ -669,9 +733,22 @@ $("yt-mac").onclick = async () => {
   if (r) toast("맥에서 이어서 재생합니다.");
 };
 
+// 조회 주기. 기본 모드는 보고 있는 탭을 자주(제어 5초, 디스플레이 10초) 가져온다.
+// 저전력 모드는 드물게(15초, 20초) 가져오되, 화면을 만지면 그때 바로 한 번 가져온다.
+let stateAt = 0, displaysAt = 0;
+addEventListener("pointerdown", () => {
+  if (!lowPower) return;
+  if (Date.now() - stateAt > 3000) refresh(true);
+  if (Date.now() - displaysAt > 3000) refreshDisplays(true);
+}, { passive: true, capture: true });
+
 let refreshing = false;
-async function refresh() {
+async function refresh(now) {
   if (refreshing || document.hidden || isLocked()) return;
+  // 제어 탭을 보고 있을 때 5초, 다른 탭이면 10초(업데이트 알림 확인용), 저전력이면 15초마다.
+  const every = lowPower ? 15000 : tab === "home" ? 5000 : 10000;
+  if (now !== true && Date.now() - stateAt < every - 200) return;
+  stateAt = Date.now();
   refreshing = true;
   try {
     const s = await call("/api/state");
@@ -690,7 +767,7 @@ async function act(el, path, body, after = 700) {
   el.classList.add("busy");
   try { const r = await call(path, body ?? {}); if (r.system) renderSystem(r.system); return r; }
   catch (e) { toast(e.message); }
-  finally { el.classList.remove("busy"); setTimeout(refresh, after); }
+  finally { el.classList.remove("busy"); setTimeout(() => refresh(true), after); }
 }
 
 $("mute").onclick = () => act($("mute"), "/api/system/mute", { muted: !system.muted }, 0);
@@ -715,7 +792,22 @@ async function sendToPhone() {
     toast("아이폰으로 보냈습니다.");
   } catch (e) {
     if (e.code !== "phone_missing") { toast(e.message); renderSpotify(spotify); return; }
-    // 아이폰의 Spotify가 기기 목록에 없다. 서버가 앱이 뜰 때까지 기다렸다가 넘기도록 맡겨 두고
+    // 아이폰의 Spotify가 기기 목록에 없다 (앱이 꺼졌거나 오래 뒤에 있었다).
+    if (!isIPhone) {
+      // 아이패드·맥에서 누른 경우: 여기서 앱을 열어 봐야 소용없다. 아이폰에서 Spotify를 열 때까지
+      // 서버가 기다렸다가(25초) 넘기게 하고, 그동안 무엇을 해야 하는지 알려 준다.
+      $("handoff-status").textContent = "아이폰에서 Spotify를 열어 주세요…";
+      toast("아이폰에서 Spotify를 열면 넘어갑니다.");
+      try {
+        await call("/api/spotify/to-phone", { wait: true });
+        toast("아이폰으로 보냈습니다.");
+      } catch (e2) {
+        toast(e2.code === "phone_missing" ? "아이폰의 Spotify가 보이지 않아 넘기지 못했습니다." : e2.message);
+        renderSpotify(spotify);
+      }
+      return;
+    }
+    // 아이폰에서 누른 경우: 서버가 앱이 뜰 때까지 기다렸다가 넘기도록 맡겨 두고
     // (keepalive: 이 페이지가 뒤로 밀려도 요청이 끊기지 않는다) Spotify 앱을 연다.
     fetch("/api/spotify/to-phone", {
       method: "POST", keepalive: true,
@@ -725,7 +817,7 @@ async function sendToPhone() {
     location.href = "spotify:";
   } finally {
     tile.classList.remove("busy");
-    setTimeout(refresh, 1200);
+    setTimeout(() => refresh(true), 1200);
   }
 }
 
@@ -821,7 +913,7 @@ function isLocked() { return document.documentElement.classList.contains("locked
     $("lock-note").textContent = "";
     localStorage.setItem("locked", locked ? "1" : "");
     document.dispatchEvent(new Event("lockchange"));
-    if (!locked) { refresh(); refreshDisplays(); }
+    if (!locked) { refresh(true); refreshDisplays(true); }
   };
 
   // 처음 잠글 때 이 기기에 패스키를 하나 만든다. 이후에는 그 패스키로만 풀린다.
@@ -864,6 +956,24 @@ function isLocked() { return document.documentElement.classList.contains("locked
     document.documentElement.classList.add("locked");
     $("lock").hidden = false;
   }
+}
+
+// ---------- 설정: 성능 모드 ----------
+{
+  const draw = () => {
+    $("mode-normal").classList.toggle("on", !lowPower);
+    $("mode-low").classList.toggle("on", lowPower);
+  };
+  for (const button of [$("mode-normal"), $("mode-low")]) {
+    button.onclick = () => {
+      lowPower = button.dataset.mode === "low";
+      localStorage.setItem("power_mode", lowPower ? "low" : "normal");
+      document.documentElement.classList.toggle("low-power", lowPower);
+      draw();
+      refresh(true);
+    };
+  }
+  draw();
 }
 
 // ---------- 설정: 화면 켜 두기 ----------
@@ -916,6 +1026,8 @@ function isLocked() { return document.documentElement.classList.contains("locked
   const draw = () => {
     $("fullscreen").classList.toggle("on", active());
     $("fullscreen").classList.toggle("disabled", !enter);
+    $("fs-icon").setAttribute("href", active() ? "#i-shrink" : "#i-expand");
+    $("fs-button").setAttribute("aria-label", active() ? "전체 화면 끝내기" : "전체 화면");
     $("fullscreen-status").textContent = !enter
       ? (standalone ? "홈 화면 앱은 이미 전체 화면입니다" : "이 브라우저에서는 지원하지 않습니다")
       : active() ? "켜짐" : "꺼짐";
@@ -925,6 +1037,12 @@ function isLocked() { return document.documentElement.classList.contains("locked
     catch (e) { toast("전체 화면으로 바꾸지 못했습니다."); }
     draw();
   };
+  // 전체 화면을 쓸 수 있는 기기에서만 오른쪽 위 끝에 바로 가기 버튼을 낸다.
+  if (enter) {
+    document.documentElement.classList.add("can-fullscreen");
+    $("fs-button").hidden = false;
+    $("fs-button").onclick = () => $("fullscreen").onclick();
+  }
   document.addEventListener("fullscreenchange", draw);
   document.addEventListener("webkitfullscreenchange", draw);
   draw();
@@ -939,7 +1057,8 @@ function showTab(name) {
   for (const a of document.querySelectorAll("#tabs a")) {
     if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   }
-  if (tab === "displays") refreshDisplays();
+  if (tab === "displays") refreshDisplays(true);
+  if (tab === "home") refresh(true);
 }
 for (const a of document.querySelectorAll("#tabs a")) {
   a.onclick = event => {
@@ -965,7 +1084,7 @@ async function displayAction(el, path, body, done) {
   el.classList.add("busy");
   try { await call(path, body); toast(done); }
   catch (e) { toast(e.message); }
-  finally { el.classList.remove("busy"); setTimeout(refreshDisplays, 2500); }   // 모니터가 바뀔 시간을 준다
+  finally { el.classList.remove("busy"); setTimeout(() => refreshDisplays(true), 2500); }   // 모니터가 바뀔 시간을 준다
 }
 
 let displaysShown = null;
@@ -1062,8 +1181,10 @@ function renderDisplays(list, screenOn) {
 }
 
 let displaysBusy = false;
-async function refreshDisplays() {
+async function refreshDisplays(now) {
   if (displaysBusy || document.hidden || isLocked() || tab !== "displays") return;
+  if (now !== true && Date.now() - displaysAt < (lowPower ? 20000 : 10000) - 200) return;
+  displaysAt = Date.now();
   displaysBusy = true;
   try { const r = await call("/api/displays"); renderDisplays(r.displays, r.screen_on); }
   catch (e) {
@@ -1074,13 +1195,13 @@ async function refreshDisplays() {
   }
   displaysBusy = false;
 }
-setInterval(refreshDisplays, 5000);
-document.addEventListener("visibilitychange", refreshDisplays);
+setInterval(refreshDisplays, 1000);   // 실제 조회 간격은 refreshDisplays 안에서 정한다
+document.addEventListener("visibilitychange", () => refreshDisplays(true));
 showTab(location.hash.slice(1));
 
-refresh();
-setInterval(refresh, 3000);
-document.addEventListener("visibilitychange", refresh);
+refresh(true);
+setInterval(refresh, 1000);   // 실제 조회 간격은 refresh 안에서 정한다
+document.addEventListener("visibilitychange", () => refresh(true));
 // 시청 기록은 자주 읽을 필요가 없다. 화면에 돌아올 때와 1분마다만 새로 읽는다.
 refreshYoutube(true);
 setInterval(() => refreshYoutube(false), 60000);

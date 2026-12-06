@@ -648,7 +648,7 @@ def kvm_state():
     """KVM 스위치가 이 맥에 연결돼 있는지. 판단할 수 없으면 here가 None이다.
 
     기본은 USB 키보드·마우스가 하나라도 보이면 '이 맥'으로 본다. 맥에 늘 꽂혀 있는 키보드가 따로 있으면
-    설정 파일의 kvm_devices에 스위치를 따라다니는 장치 이름을 적는다: {"kvm_devices": ["QK65 Hotswap"]}
+    설정 파일의 kvm_devices에 스위치를 따라다니는 장치 이름을 적는다: {"kvm_devices": ["키보드 이름"]}
     다른 기기의 이름은 kvm_other_name으로 정한다 (기본 "다른 기기").
     """
     cfg = _read(CONFIG_FILE)
@@ -947,6 +947,8 @@ STATIC = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json"),
     "/icon-180.png": ("icon-180.png", "image/png"),
+    "/icon-192.png": ("icon-192.png", "image/png"),
+    "/sw.js": ("sw.js", "text/javascript; charset=utf-8"),
     "/icon-512.png": ("icon-512.png", "image/png"),
 }
 
@@ -989,7 +991,7 @@ def serve():
         protocol_version = "HTTP/1.1"
         timeout = 30
 
-        def _reply(self, code, body=b"", ctype="text/plain; charset=utf-8"):
+        def _reply(self, code, body=b"", ctype="text/plain; charset=utf-8", cache="no-store"):
             if not isinstance(body, (bytes, str)):
                 body, ctype = json.dumps(body, ensure_ascii=False), "application/json; charset=utf-8"
             if isinstance(body, str):
@@ -997,7 +999,7 @@ def serve():
             self.send_response(code)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            self.send_header("Cache-Control", cache)
             self.end_headers()
             self.wfile.write(body)
 
@@ -1048,7 +1050,11 @@ def serve():
                     art = media_art(query.get("b", [""])[0])
                 except HandoffError:
                     art = None
-                self._reply(200, art, "image/jpeg") if art else self._reply(404, "not found")
+                # 주소에 그림의 지문(k)이 들어 있어 그림이 바뀌면 주소도 바뀐다. 그래서 기기가 오래 보관해도 된다.
+                if art:
+                    self._reply(200, art, "image/jpeg", cache="private, max-age=604800, immutable")
+                else:
+                    self._reply(404, "not found")
             elif path == "/log":
                 self._reply(204)  # 페이지가 보낸 오류 보고. 요청 줄이 그대로 로그에 남는다.
             else:
